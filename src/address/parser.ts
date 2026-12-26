@@ -81,7 +81,7 @@ const CHATTER = words(
 );
 const LEAD_IN = new RegExp(
   "^(?:(?:(?:my|the|full|new|correct|right|actual|mera|sahi|naya|pura|poora|मेरा|सही|नया|पूरा|சரியான|என்)\\s+)*" +
-    `(?:address|pata|पता|முகவரி)${END}(?:\\s*(?:is|hai|है|[:=-])(?![\\p{L}\\p{M}]))*|(?:(?:please|pls|plz)\\s+)?(?:deliver|send)\\s+(?:it\\s+)?(?:to|at)${END}|(?:it\\s+is|it[’']?s|this\\s+is|yeh\\s+hai|यह\\s+है)${END})[\\s:,-]*`,
+    `(?:address|pata|पता|முகவரி)${END}(?:\\s+(?:has\\s+|is\\s+)?changed(?:\\s+to)?|\\s+badal\\s+gaya(?:\\s+hai)?)?(?:\\s*(?:is|hai|है|[:=-])(?![\\p{L}\\p{M}]))*|(?:(?:please|pls|plz)\\s+)?(?:deliver|send)\\s+(?:it\\s+)?(?:to|at)${END}|(?:it\\s+is|it[’']?s|this\\s+is|yeh\\s+hai|यह\\s+है)${END})[\\s:,-]*`,
   "iu",
 );
 const FILLER_ONLY = words("is|hai|he|है|and|aur|और|it|the|please|plz|pls|bhaiya|sir|madam|ji|जी").source;

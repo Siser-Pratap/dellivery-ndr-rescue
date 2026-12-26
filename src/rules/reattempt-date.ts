@@ -1,3 +1,5 @@
+import type { Slot } from "../tms/types.ts";
+
 // The TMS takes re-attempts from today to 3 days ahead in IST, and never on a Sunday.
 const MAX_DAYS_AHEAD = 3;
 const DAY_MS = 86_400_000;
@@ -30,6 +32,20 @@ export function checkReattemptDate(date: string, now: Date): DateCheck {
   // Monday, unless Sunday is the last day of the window. Then Monday can't be booked and Saturday can.
   if (isSunday(date)) return { ok: false, reason: "sunday", offer: allowed.find((day) => day > date) ?? last };
   return { ok: false, reason: "too_late", offer: last };
+}
+
+// Assumed: the TMS docs don't give slot times.
+const SLOT_ENDS_HOUR: Record<Slot, number> = { morning: 12, afternoon: 17, evening: 21 };
+
+/** Like checkReattemptDate, but also moves a slot that is already over today to the next allowed day. */
+export function bookableSlot(date: string, slot: Slot, now: Date): { date: string; changed: boolean } {
+  const check = checkReattemptDate(date, now);
+  const day = check.ok ? check.date : check.offer;
+  const hour = new Date(now.getTime() + IST_OFFSET_MS).getUTCHours();
+  if (day === istDate(now) && hour >= SLOT_ENDS_HOUR[slot]) {
+    return { date: allowedDates(now).find((other) => other > day)!, changed: true };
+  }
+  return { date: day, changed: !check.ok };
 }
 
 function isSunday(date: string): boolean {

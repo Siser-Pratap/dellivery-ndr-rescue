@@ -11,17 +11,16 @@ Working:
 - Server with `GET /health`
 - Local address parser that returns house and street, landmark and pincode, and leaves out anything unclear so the agent asks for it
 - Local rules for STOP, abuse and discount demands, with fixed replies in all four languages
+- Conversation flow in four languages: confirms before every write, sends one reminder, then hands over to the ops desk
 - Re-attempt date check that never books a Sunday
 
 Not built yet:
 
 - [ ] TMS probe (see the [discovery note](docs/discovery-note.md))
-- [ ] Persistent storage for events and conversations
-- [ ] Conversations for all five failure reasons, in English, Hindi, Hinglish and Tamil
+- [ ] Persistent storage for events and conversations (both are in memory only)
+- [ ] A chat channel, and starting conversations from the poller
 - [ ] Pincode serviceability checks with the TMS
-- [ ] Wire the STOP, abuse, discount and date rules into conversations
-- [ ] One reminder, then handover to the ops desk
-- [ ] Eval on the 300 samples plus about 50 edge cases
+- [ ] A native speaker's check of the Hindi, Hinglish and Tamil messages
 - [ ] Ops console: takeover, rescues and cost per rescue
 - [ ] Deployment
 
@@ -35,7 +34,13 @@ cp .env.example .env   # then add your TMS sandbox key
 npm run dev
 ```
 
-`npm test` runs the tests and `npm run typecheck` checks types. Pilot pack files go in `data/`, which git ignores.
+To chat with the agent in the terminal against a stand-in TMS, give a failure reason and a city:
+
+```bash
+npm run chat -- ADDRESS_ISSUE Pune
+```
+
+`npm run eval` scores the agent on the 300 sample conversations. `npm test` runs the tests and `npm run typecheck` checks types. Pilot pack files go in `data/`, which git ignores.
 
 ## Rules the agent must follow
 

@@ -12,3 +12,5 @@
 - [ ] Whether an address or prepaid change also needs a re-attempt booked
 - [ ] What happens when a customer changes their slot after confirming
 - [ ] Which field holds the events in an NDR page (the docs only name `next_page`)
+- [ ] What the pincode endpoint returns for a pincode Dellivery serves, and for one it doesn't
+- [ ] When each slot ends, so the agent doesn't offer one that has passed (assumed: noon, 5 pm and 9 pm)

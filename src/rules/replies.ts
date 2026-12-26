@@ -1,6 +1,5 @@
+import type { Language } from "../conversation/language.ts";
 import type { GuardResult } from "./guard.ts";
-
-export type Language = "en" | "hi" | "hinglish" | "ta";
 
 // Fixed wording, so the LLM can never promise a discount or argue with an angry customer.
 // The Hindi, Hinglish and Tamil still need a check by a native speaker.

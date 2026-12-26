@@ -64,6 +64,21 @@ export class TmsClient {
     return this.#request(`/v1/pincodes/${encodeURIComponent(pincode)}`);
   }
 
+  // The docs don't show this reply. `serviceable` and the 404 are guesses until the TMS
+  // probe has run, so anything else is an error rather than a wrong answer.
+  async isServiceable(pincode: string): Promise<boolean> {
+    try {
+      const body = await this.getPincode(pincode);
+      if (typeof body === "object" && body !== null && "serviceable" in body && typeof body.serviceable === "boolean") {
+        return body.serviceable;
+      }
+    } catch (error) {
+      if (error instanceof TmsError && error.status === 404) return false;
+      throw error;
+    }
+    throw new TmsError("Unexpected pincode format", null);
+  }
+
   // Every write needs an idempotency key. Without one the TMS does not dedupe, and a
   // retried re-attempt can put the same shipment on a courier's run twice.
 

@@ -84,6 +84,11 @@ await Promise.all([
   call("GET", "/v1/ndr?status=open&page=1&per_page=1").then(({ status, body }) =>
     console.log(`\n## NDR page fields\n${status} ${Object.keys(body).join(", ")}`),
   ),
+  ...["560038", "999999"].map((pincode) =>
+    call("GET", `/v1/pincodes/${pincode}`).then(({ status, body }) =>
+      console.log(`\n## Pincode ${pincode}\n${status} ${JSON.stringify(body)}`),
+    ),
+  ),
   scenario("Idempotency key reused: same details, then different", "CUSTOMER_NOT_REACHABLE", async (path) => [
     await call("POST", `${path}/reattempt`, { date: first, slot: "morning" }, "reuse"),
     await call("POST", `${path}/reattempt`, { date: first, slot: "morning" }, "reuse"),
