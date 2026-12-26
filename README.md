@@ -9,13 +9,14 @@ Working:
 - TMS client with rate limiting, retries and a required idempotency key on every write
 - Poller that sweeps the open NDR feed
 - Server with `GET /health`
+- Local address parser that returns house and street, landmark and pincode, and leaves out anything unclear so the agent asks for it
 
 Not built yet:
 
 - [ ] TMS probe (see the [discovery note](docs/discovery-note.md))
 - [ ] Persistent storage for events and conversations
 - [ ] Conversations for all five failure reasons, in English, Hindi, Hinglish and Tamil
-- [ ] Local address parsing and pincode checks
+- [ ] Pincode serviceability checks with the TMS
 - [ ] STOP, abuse, discount and Sunday handling
 - [ ] One reminder, then handover to the ops desk
 - [ ] Eval on the 300 samples plus about 50 edge cases
