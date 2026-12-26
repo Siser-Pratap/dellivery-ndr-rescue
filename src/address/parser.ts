@@ -3,6 +3,8 @@
 //
 // When a part is unclear it is left null, so the agent asks instead of guessing.
 
+import { END, START, words } from "../text.ts";
+
 export type AddressField = "line1" | "landmark" | "pincode";
 
 export interface AddressDraft {
@@ -32,11 +34,6 @@ export function applyReply(draft: AddressDraft, text: string, asked?: AddressFie
     rejectedPincode: newPincode ? reply.rejectedPincode : draft.rejectedPincode,
   };
 }
-
-// \b only knows ASCII letters, so word edges are spelled out to work for Hindi and Tamil.
-const START = String.raw`(?<![\p{L}\p{M}\p{N}])`;
-const END = String.raw`(?![\p{L}\p{M}\p{N}])`;
-const words = (list: string, flags = "iu") => new RegExp(`${START}(?:${list})${END}`, flags);
 
 const PHONE = /(?<!\d)(?:\+?91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/gu;
 

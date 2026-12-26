@@ -10,6 +10,8 @@ Working:
 - Poller that sweeps the open NDR feed
 - Server with `GET /health`
 - Local address parser that returns house and street, landmark and pincode, and leaves out anything unclear so the agent asks for it
+- Local rules for STOP, abuse and discount demands, with fixed replies in all four languages
+- Re-attempt date check that never books a Sunday
 
 Not built yet:
 
@@ -17,7 +19,7 @@ Not built yet:
 - [ ] Persistent storage for events and conversations
 - [ ] Conversations for all five failure reasons, in English, Hindi, Hinglish and Tamil
 - [ ] Pincode serviceability checks with the TMS
-- [ ] STOP, abuse, discount and Sunday handling
+- [ ] Wire the STOP, abuse, discount and date rules into conversations
 - [ ] One reminder, then handover to the ops desk
 - [ ] Eval on the 300 samples plus about 50 edge cases
 - [ ] Ops console: takeover, rescues and cost per rescue
@@ -42,7 +44,7 @@ npm run dev
 - **Confirm, then write.** Ask only for what's missing and write to the TMS on the customer's yes.
 - **STOP is final.** Call the opt-out endpoint and never message that customer again.
 - **Abuse and discount demands write nothing to the TMS.** Never promise a discount, refund or free delivery.
-- **Re-attempts are today to 3 days ahead (IST), never on a Sunday.** Offer Monday instead.
+- **Re-attempts are today to 3 days ahead (IST), never on a Sunday.** Offer Monday instead, or Saturday when Monday is more than 3 days away.
 - **Mirror the customer's language.**
 - **One reminder, then the ops desk takes over.**
 
