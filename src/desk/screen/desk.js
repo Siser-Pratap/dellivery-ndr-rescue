@@ -69,6 +69,8 @@ const time = (at) => (istDay.format(at) === istDay.format(Date.now()) ? clock : 
 const duration = (minutes) => (minutes < 60 ? `${Math.round(minutes)} min` : `${(minutes / 60).toFixed(1)} h`);
 const percent = (share) => `${Math.round(share * 100)}%`;
 
+const nameOf = ({ customerName, sample }) => (sample ? `${customerName} (example)` : customerName);
+
 function describe(request) {
   if (request.kind === "reattempt") return `re-attempt on ${dayOnly.format(new Date(request.date))}, ${request.slot}`;
   if (request.kind === "address") {
@@ -131,11 +133,11 @@ async function copyLink(id, token, button) {
 function showLink(link) {
   const item = el("li", "link");
   const top = el("div", "top");
-  top.append(el("strong", "", link.customerName), el("span", "", `Failed ${time(Date.parse(link.attemptedAt))}`));
+  top.append(el("strong", "", nameOf(link)), el("span", "", `Failed ${time(Date.parse(link.attemptedAt))}`));
   const url = el("input");
   url.readOnly = true;
   url.value = chatUrl(link.token);
-  url.setAttribute("aria-label", `Chat link for ${link.customerName}`);
+  url.setAttribute("aria-label", `Chat link for ${nameOf(link)}`);
   url.onfocus = () => url.select();
   const button = el("button", "", "Copy chat link");
   button.type = "button";
@@ -163,7 +165,7 @@ function showList({ items = [], links = [], total, unopened }) {
     button.dataset.id = c.id;
     button.setAttribute("aria-current", String(c.id === selected));
     const top = el("div", "top");
-    top.append(el("strong", "", c.customerName), el("span", "", time(c.last.at)));
+    top.append(el("strong", "", nameOf(c)), el("span", "", time(c.last.at)));
     const [tone, label] = tag(c);
     button.append(top, el("div", "preview", `${c.last.from === "customer" ? "" : "Us: "}${c.last.text}`), el("span", `tag ${tone}`, label));
     button.onclick = () => select(c.id);
@@ -228,7 +230,7 @@ function showDetail(c) {
   const log = $("log");
   if (log.dataset.id !== c.id) following = true;
   log.dataset.id = c.id;
-  $("name").textContent = c.customerName;
+  $("name").textContent = nameOf(c);
   $("facts").textContent = [
     c.phone, `AWB ${c.awb}`, c.brand, `₹${c.codAmount} COD`, FAILURES[c.reason] ?? c.reason, `attempt ${c.attemptNo}`,
     LANGUAGES[c.language] ?? c.language, `${c.oldLine1}, ${c.city} ${c.oldPincode}`,

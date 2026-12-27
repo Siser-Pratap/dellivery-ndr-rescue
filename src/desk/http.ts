@@ -2,6 +2,7 @@ import type { Desk } from "../conversation/desk.ts";
 import type { Conversation } from "../conversation/flow.ts";
 import { checkedInTms, DeskError, deskReply, finish, handBack, needsDesk, outcome, takeOver } from "../conversation/takeover.ts";
 import type { ChatLink } from "../conversation/store.ts";
+import { isSample } from "../demo/sample.ts";
 import { asset, HttpError, readJson, safely, sendAsset, sendJson, type Assets, type Handler } from "../http.ts";
 import { metrics } from "./metrics.ts";
 import { Sessions } from "./session.ts";
@@ -118,7 +119,7 @@ function listLinks(links: ChatLink[], params: URLSearchParams) {
   // Links nobody has copied yet come first, then the most recent failed attempt.
   matches.sort((a, b) => Number(Boolean(a.copied)) - Number(Boolean(b.copied)) || b.event.attempted_at.localeCompare(a.event.attempted_at));
   const items = matches.slice(0, MAX_LISTED).map(({ id, token, copied, event }) => ({
-    id, token, copied, awb: event.awb, customerName: event.customer.name, phone: event.customer.phone,
+    id, token, copied, awb: event.awb, customerName: event.customer.name, sample: isSample(id), phone: event.customer.phone,
     reason: event.reason_code, attemptedAt: event.attempted_at,
   }));
   return { total: matches.length, links: items };
@@ -146,6 +147,7 @@ function summary(c: Conversation) {
     id: c.id,
     awb: c.awb,
     customerName: c.customerName,
+    sample: isSample(c.id),
     brand: c.brand,
     city: c.city,
     stage: c.stage,

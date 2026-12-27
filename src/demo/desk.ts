@@ -1,5 +1,6 @@
 import { Desk } from "../conversation/desk.ts";
 import { deskReply, finish, takeOver } from "../conversation/takeover.ts";
+import { SAMPLE_ID } from "./sample.ts";
 import { StandInTms, testEvent } from "./stand-in-tms.ts";
 
 export const DEMO_NOTICE =
@@ -44,17 +45,25 @@ const STORIES: Story[] = [
 
 /** A desk full of made-up customers, on a stand-in TMS of its own. */
 export async function demoDesk(): Promise<Desk> {
-  let ago = 0;
+  const clock = { ago: 0 };
   const tms = new StandInTms();
-  const desk = new Desk({ tms, opsContact: "the Dellivery desk" }, () => new Date(Date.now() - ago));
+  const desk = new Desk({ tms, opsContact: "the Dellivery desk" }, () => new Date(Date.now() - clock.ago));
+  await addSamples(desk, tms, clock);
+  return desk;
+}
 
+/**
+ * Plays the example conversations through the agent. The desk's clock has to run `clock.ago`
+ * behind, and nothing else may use the desk until this is done.
+ */
+export async function addSamples(desk: Desk, tms: StandInTms, clock: { ago: number }): Promise<void> {
   for (const [index, story] of STORIES.entries()) {
-    const id = `DEMO-${String(index + 1).padStart(3, "0")}`;
+    const id = `${SAMPLE_ID}${String(index + 1).padStart(3, "0")}`;
     const event = testEvent(id, story.reason, story.city, null, story.brand);
-    ago = story.minutesAgo * MINUTE;
+    clock.ago = story.minutesAgo * MINUTE;
     event.customer = { name: story.name, phone: `(made-up number ${index + 1})`, preferred_language: null };
     event.cod_amount = story.amount;
-    event.attempted_at = new Date(Date.now() - ago - (index % 4 === 3 ? 45 : 15) * MINUTE).toISOString();
+    event.attempted_at = new Date(Date.now() - clock.ago - (index % 4 === 3 ? 45 : 15) * MINUTE).toISOString();
     if (story.then === "unopened") {
       desk.invite(event);
       continue;
@@ -62,26 +71,25 @@ export async function demoDesk(): Promise<Desk> {
     desk.open(event);
     if (story.failing) tms.failing.add(story.failing);
     for (const message of story.says) {
-      ago -= 5 * MINUTE;
+      clock.ago -= 5 * MINUTE;
       await desk.receive(id, message);
     }
     tms.failing.clear();
     if (story.then === "silence") {
       for (let i = 0; i < 2; i++) {
-        ago -= 65 * MINUTE;
+        clock.ago -= 65 * MINUTE;
         await desk.checkSilence(id);
       }
     } else if (story.then) {
-      ago -= 5 * MINUTE;
+      clock.ago -= 5 * MINUTE;
       await desk.act(id, (c, now) => {
         takeOver(c, "Fatima");
         deskReply(c, "Fatima", story.then === "desk_booked" ? "Sorry about that. We can bring it again tomorrow evening. Is that OK?" : "Haan, aapke bhai le sakte hain. Kis time aayein?", now);
       });
-      ago -= 3 * MINUTE;
+      clock.ago -= 3 * MINUTE;
       await desk.receive(id, story.then === "desk_booked" ? "ok fine" : "shaam 6 baje ke baad");
       if (story.then === "desk_booked") await desk.act(id, (c, now) => finish(c, "Fatima", "reattempt", now));
     }
   }
-  ago = 0;
-  return desk;
+  clock.ago = 0;
 }

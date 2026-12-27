@@ -2,6 +2,9 @@ import { setTimeout as delay } from "node:timers/promises";
 import { app } from "./app.ts";
 import { Desk } from "./conversation/desk.ts";
 import { ConversationStore } from "./conversation/store.ts";
+import { addSamples, DEMO_MESSAGE_COST_INR } from "./demo/desk.ts";
+import { keepSamplesOut } from "./demo/sample.ts";
+import { StandInTms } from "./demo/stand-in-tms.ts";
 import { listen } from "./listen.ts";
 import { TmsClient } from "./tms/client.ts";
 import { NdrPoller } from "./tms/poller.ts";
@@ -12,23 +15,34 @@ const baseUrl = process.env.TMS_BASE_URL || SANDBOX_URL;
 const apiKey = process.env.TMS_API_KEY;
 const deskPassword = process.env.DESK_PASSWORD;
 
+const SAMPLES_NOTICE = `The numbers include made-up example chats${process.env.MESSAGE_COST_INR ? "" : " and an example message price"}. `;
 const SWEEP_PAUSE_MS = 60_000;
 const SILENCE_CHECK_MS = 60_000;
 
 const status = { polling: Boolean(apiKey), lastSweepAt: null as string | null, eventsSeen: 0 };
 
+const isSandbox = baseUrl.replace(/\/+$/, "") === SANDBOX_URL;
 const tms = new TmsClient({ baseUrl, apiKey: apiKey ?? "" });
 const store = new ConversationStore(process.env.DATABASE_PATH || "data/desk.db");
-const desk = new Desk({ tms, opsContact: process.env.OPS_CONTACT || "" }, undefined, store);
+const samplesTms = new StandInTms();
+const clock = { ago: 0 };
+const desk = new Desk(
+  { tms: keepSamplesOut(tms, samplesTms, () => clock.ago > 0), opsContact: process.env.OPS_CONTACT || "" },
+  () => new Date(Date.now() - clock.ago),
+  store,
+);
+// Example chats count in the numbers on the screen, so never next to real customers.
+const showSamples = isSandbox && process.env.SAMPLE_CHATS === "true";
+if (showSamples && desk.all().length === 0) await addSamples(desk, samplesTms, clock);
 const handle = app(
   desk,
   deskPassword
     ? {
         password: deskPassword,
         // Guests see every customer, so they are only let in while the TMS holds test data.
-        guestPassword: baseUrl.replace(/\/+$/, "") === SANDBOX_URL ? process.env.GUEST_PASSWORD || null : null,
-        messageCost: messageCost(process.env.MESSAGE_COST_INR),
-        notice: (process.env.RENDER ? "TMS sandbox: chats are lost when this free server sleeps or restarts. " : "") + "Chat links aren't sent automatically. Copy them from Not started and send them to customers.",
+        guestPassword: isSandbox ? process.env.GUEST_PASSWORD || null : null,
+        messageCost: messageCost(process.env.MESSAGE_COST_INR) ?? (showSamples ? DEMO_MESSAGE_COST_INR : null),
+        notice: (showSamples ? SAMPLES_NOTICE : "") + (process.env.RENDER ? "TMS sandbox: chats are lost when this free server sleeps or restarts. " : "") + "Chat links aren't sent automatically. Copy them from Not started and send them to customers.",
       }
     : null,
 );

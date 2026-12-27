@@ -88,6 +88,7 @@ With `GUEST_PASSWORD` set (at least 12 characters), the home page has a **Contin
 - **Finish** only records what the desk already did in the TMS. It writes nothing there itself.
 - **Re-attempts booked** is not a count of deliveries. The screen shows deliveries as not known until the TMS status is connected.
 - **Cost per booked re-attempt** is every message sent, including in failed conversations, times `MESSAGE_COST_INR`. It leaves out staff time and hosting.
+- With `SAMPLE_CHATS=true` the server starts with 14 made-up chats, marked "(example)". They count in the numbers but never reach the TMS. This works only with the TMS sandbox.
 - Run one server per database file. The file holds customer names, phone numbers and addresses.
 
 ## Rules the agent must follow

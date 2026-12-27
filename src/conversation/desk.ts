@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { isSample } from "../demo/sample.ts";
 import { guard } from "../rules/guard.ts";
 import type { NdrEvent } from "../tms/types.ts";
 import { checkSilence, receive, silenceDue, startConversation, stopMessaging, type Conversation, type FlowDeps } from "./flow.ts";
@@ -88,6 +89,8 @@ export class Desk {
     // An empty feed is far more likely a TMS fault than every NDR being closed.
     if (open.size === 0) return;
     for (const link of this.#links.values()) {
+      // The TMS has never heard of these.
+      if (isSample(link.id)) continue;
       if (open.has(link.id)) {
         this.#missing.delete(link.id);
         if (link.closed) this.#setClosed(link, false);

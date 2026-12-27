@@ -3,6 +3,8 @@ import { mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import type { IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
+import { addSamples } from "../src/demo/desk.ts";
+import { keepSamplesOut } from "../src/demo/sample.ts";
 import { Sessions } from "../src/desk/session.ts";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -278,4 +280,38 @@ test("guests get in with one click and can look around, but not act", async (t) 
   });
   assert.equal(refused.status, 401);
   assert.match((await post("/api/session/end", {}, guest)).headers.get("set-cookie")!, /^ndr_session=; Path=\/; Max-Age=0/);
+});
+
+test("example chats fill the numbers and never reach the TMS", async () => {
+  const real = new StandInTms();
+  for (const name of ["messagingState", "isServiceable", "bookReattempt", "updateAddress", "switchToPrepaid", "markRto", "optOut"] as const) {
+    const call = real[name].bind(real) as (...args: unknown[]) => Promise<never>;
+    real[name] = async (...args: unknown[]) => {
+      assert.doesNotMatch(String(args[0]), /DEMO/);
+      assert.equal(clock.ago, 0, `${name} while loading the examples`);
+      return call(...args);
+    };
+  }
+  const standIn = new StandInTms();
+  const clock = { ago: 0 };
+  const desk = new Desk({ tms: keepSamplesOut(real, standIn, () => clock.ago > 0), opsContact: "OPS" }, () => new Date(Date.now() - clock.ago));
+  await addSamples(desk, standIn, clock);
+  const numbers = metrics(desk.all(), 0.8);
+  assert.deepEqual([numbers.conversations, numbers.needsDesk, numbers.booked, numbers.returned, numbers.optedOut], [14, 4, 6, 1, 1]);
+  assert.ok(numbers.costPerBooking! > 0 && numbers.medianMinutes! > 0);
+  assert.equal(real.writes.length, 0);
+
+  // The TMS doesn't list the examples as open, which must not close them.
+  const open = desk.all().filter(({ stage }) => stage === "open").length;
+  desk.open(testEvent("N1", NR));
+  for (let i = 0; i < 3; i++) desk.syncOpen(new Set(["N1"]));
+  assert.equal(desk.all().filter(({ stage }) => stage === "open").length, open + 1);
+  assert.equal(desk.unopenedLinks().length, 3);
+
+  // A visitor can finish an example, and real customers still go to the TMS.
+  const example = desk.unopenedLinks().find(({ event }) => event.reason_code === NR)!;
+  await desk.openLink(example);
+  for (const id of [example.id, "N1"]) for (const text of ["day after tomorrow evening", "yes"]) await desk.receive(id, text);
+  assert.equal(desk.get(example.id)!.stage, "done");
+  assert.deepEqual(real.writes.map(({ key }) => key), ["N1-reattempt"]);
 });

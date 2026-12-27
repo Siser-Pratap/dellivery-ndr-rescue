@@ -17,6 +17,9 @@ services:
       # Render makes this up once. Find it under the service's Environment tab.
       - key: DESK_PASSWORD
         generateValue: true
+      # Starts with example chats, marked as such, so the desk screen is never empty.
+      - key: SAMPLE_CHATS
+        value: "true"
       # Add these two by hand under Environment, never here. GUEST_PASSWORD turns guest sign-in on.
       - key: GUEST_PASSWORD
         sync: false
