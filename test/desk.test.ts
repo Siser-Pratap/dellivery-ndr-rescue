@@ -316,7 +316,7 @@ test("example chats fill the numbers and never reach the TMS", async () => {
   desk.open(testEvent("N1", NR));
   for (let i = 0; i < 3; i++) desk.syncOpen(new Set(["N1"]));
   assert.equal(desk.all().filter(({ stage }) => stage === "open").length, open + 1);
-  assert.equal(desk.unopenedLinks().length, 3);
+  assert.equal(desk.unopenedLinks().length, 4);
 
   // A visitor can finish an example, and real customers still go to the TMS.
   const example = desk.unopenedLinks().find(({ event }) => event.reason_code === NR)!;

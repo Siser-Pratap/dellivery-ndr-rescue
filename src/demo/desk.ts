@@ -41,6 +41,8 @@ const STORIES: Story[] = [
   { name: "Meera Joshi", reason: "ADDRESS_ISSUE", city: "Pune", brand: "Sugar", amount: 845, minutesAgo: 4, says: [], then: "unopened" },
   { name: "Anil Tiwari", reason: NR, city: "Lucknow", brand: "Boat", amount: 1599, minutesAgo: 3, says: [], then: "unopened" },
   { name: "Lakshmi R", reason: "COD_NOT_READY", city: "Chennai", brand: "Plum", amount: 720, minutesAgo: 2, says: [], then: "unopened" },
+  // A second one to try, because a booking or STOP uses up the first.
+  { name: "Anil Tiwari 2", reason: NR, city: "Lucknow", brand: "Plum", amount: 1099, minutesAgo: 1, says: [], then: "unopened" },
 ];
 
 /** A desk full of made-up customers, on a stand-in TMS of its own. */
