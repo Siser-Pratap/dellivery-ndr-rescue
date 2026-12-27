@@ -47,6 +47,9 @@ export function deskScreen(options: DeskScreenOptions): Handler {
       await readJson(req);
       const link = desk.link(decodeId(rawId));
       if (!link) throw new HttpError(404, "Chat link not found.");
+      if (!desk.get(link.id) && !(await desk.canMessage(link))) {
+        throw new HttpError(409, "Don't send this link: the customer asked us to stop, or the delivery problem is already closed.");
+      }
       desk.markCopied(link, who);
       return sendJson(res, {});
     }

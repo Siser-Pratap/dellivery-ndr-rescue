@@ -12,6 +12,7 @@ Working:
 - Local address parser that returns house and street, landmark and pincode, and leaves out anything unclear so the agent asks for it
 - Local rules for STOP, abuse and discount demands, with fixed replies in all four languages
 - Conversation flow in four languages: confirms before every write, sends one reminder, then hands over to the ops desk
+- Checks every TMS reply, so a customer is never told about a change that wasn't saved
 - Re-attempt date check that never books a Sunday
 - Conversations saved in a SQLite file. If the server stops in the middle of a TMS write, the desk is asked to check it.
 - Customer chat page in four languages, opened from a private link
@@ -19,13 +20,11 @@ Working:
 
 Not built yet:
 
-- [ ] TMS probe (see the [discovery note](docs/discovery-note.md))
 - [ ] Sending the chat links by SMS or WhatsApp. For now the desk copies and sends them.
 - [ ] Telling a customer about a new message after they close the chat page. This includes the reminder.
 - [ ] Delivery status from the TMS, so the screen can show actual deliveries
-- [ ] Pincode serviceability checks with the TMS
 - [ ] A native speaker's check of the Hindi, Hinglish and Tamil messages
-- [ ] Deployment
+- [ ] Hosting that keeps its database
 
 ## Run it
 
@@ -51,22 +50,24 @@ npm run demo
 
 `npm run eval` scores the agent on the 300 sample conversations. `npm test` runs the tests and `npm run typecheck` checks types. Pilot pack files go in `data/`, which git ignores.
 
-## Put the demo online
+## Put it online
 
-[render.yaml](render.yaml) sets the demo up on [Render](https://render.com)'s free plan, with HTTPS and a sign-in.
+[render.yaml](render.yaml) sets the app up on [Render](https://render.com)'s free plan, with HTTPS and a sign-in.
 
 1. Sign in to Render with GitHub and give it access to this repository.
 2. Choose **New > Blueprint**, pick this repository and apply it.
 3. When it is live, open the service's **Environment** tab and copy `DESK_PASSWORD`.
 4. Open the service's address. Sign in with any name and that password.
 
+It starts with made-up customers. To connect it to the TMS sandbox, add `TMS_API_KEY` in the same **Environment** tab and save. Render restarts, and the open NDRs fill **Not started** within about five minutes. Remove the key to go back to the demo.
+
 Before showing it to someone:
 
 - The free plan sleeps after 15 minutes without visitors and takes about a minute to wake, so open it shortly beforehand.
-- Sleeping and every push to `main` reset the demo. Conversations start afresh and old chat links stop working.
-- Everyone who signs in shares the same made-up customers.
+- Sleeping and every push to `main` reset it. Conversations start afresh and old chat links stop working.
+- Everyone who signs in shares the same conversations.
 
-This is for the demo only. The real server needs a disk that keeps its database, which the free plan doesn't have.
+This is for test data only. A server for real customers needs a disk that keeps its database, which the free plan doesn't have.
 
 ## Customer chat
 
@@ -75,6 +76,7 @@ Every open NDR gets a private link such as `https://your-server/chat#secret`. Th
 - The conversation starts when the customer opens the link, so the reminder and response times count from then.
 - Anyone with the link can read and write in that chat, so send it only to the customer.
 - A link stops working after 30 days, or if it hasn't been opened when the TMS closes the NDR.
+- Before a chat starts or a link is copied, the TMS is asked whether the customer opted out or the NDR is closed.
 - After STOP, all of that customer's conversations end and their unopened links stop working. The TMS is told only about the shipment they replied to.
 
 ## Ops desk screen

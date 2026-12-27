@@ -110,17 +110,18 @@ const chatUrl = (token) => `${location.origin}/chat#${token}`;
 
 async function copyLink(id, token, button) {
   try {
+    // The server first checks that the customer may still be messaged.
+    await api(`/${encodeURIComponent(id)}/copied`, {}, "links");
+  } catch (error) {
+    return showError(error);
+  }
+  try {
     await navigator.clipboard.writeText(chatUrl(token));
   } catch {
     // Browsers only allow copying on HTTPS or localhost, or with permission.
     window.prompt("Copy this chat link:", chatUrl(token));
   }
   button.textContent = "Copied";
-  try {
-    await api(`/${encodeURIComponent(id)}/copied`, {}, "links");
-  } catch (error) {
-    showError(error);
-  }
 }
 
 function showLink(link) {

@@ -22,6 +22,7 @@ export class Desk {
   /** How many sweeps in a row an NDR has been missing from the open feed. */
   #missing = new Map<string, number>();
   #queues = new Map<string, Promise<unknown>>();
+  #lookups = new Map<string, Promise<boolean>>();
   #deps: FlowDeps;
   #now: () => Date;
   #store: ConversationStore | null;
@@ -121,8 +122,28 @@ export class Desk {
   }
 
   /** Starts the conversation when the customer first opens their link. */
-  openLink(link: ChatLink): void {
-    if (!this.hasEnded(link) && !this.hasOptedOut(link.event.customer.phone)) this.open(link.event);
+  async openLink(link: ChatLink): Promise<void> {
+    if (this.#conversations.has(link.id)) return;
+    if (await this.canMessage(link)) this.open(link.event);
+  }
+
+  /**
+   * Asks the TMS before a customer is first messaged. They may have opted out before this server
+   * knew them, and the open feed doesn't say so. Throws when the TMS can't tell, as STOP is final.
+   */
+  canMessage(link: ChatLink): Promise<boolean> {
+    const known = () => !this.hasEnded(link) && !this.hasOptedOut(link.event.customer.phone);
+    if (!known()) return Promise.resolve(false);
+    const running = this.#lookups.get(link.id);
+    if (running) return running;
+    const lookup = (async () => {
+      const state = await this.#deps.tms.messagingState(link.event.awb);
+      if (state === "opted_out") this.#stopAll(link.event.customer.phone);
+      if (state !== "ok") this.#setClosed(link, true);
+      return known();
+    })().finally(() => this.#lookups.delete(link.id));
+    this.#lookups.set(link.id, lookup);
+    return lookup;
   }
 
   /** Returns the opening message, or null when this NDR already has a conversation. */

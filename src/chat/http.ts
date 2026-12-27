@@ -42,7 +42,7 @@ export function chatPage(desk: Desk): Handler {
     const body = await readJson(req);
     // Opening is a separate POST, so an app that previews the link can't start the conversation.
     if (path === "/api/chat/open") {
-      desk.openLink(link);
+      await desk.openLink(link);
       return sendJson(res, show(link));
     }
     if (path !== "/api/chat/messages") throw new HttpError(404, "Not found.");

@@ -175,7 +175,7 @@ test("links end after 30 days, or once the TMS closes the NDR", async (t) => {
   const s = await setup(t);
   for (const id of ["N1", "N2", "N3"]) s.desk.invite(event(id, `900000000${id[1]}`));
   const ended = async (id: string) => ((await s.call(s.desk.link(id)!.token, "")).body as unknown as { ended: boolean }).ended;
-  s.desk.openLink(s.desk.link("N2")!);
+  await s.desk.openLink(s.desk.link("N2")!);
 
   for (let i = 0; i < 3; i++) s.desk.syncOpen(new Set());
   assert.equal(await ended("N1"), false);
@@ -207,4 +207,33 @@ test("customers without a full phone number are not stopped together", async (t)
   assert.deepEqual(["N1", "N2", "N3", "N4"].map((id) => s.desk.get(id)!.stage), ["opted_out", "open", "opted_out", "open"]);
   assert.equal(s.desk.unopenedLinks().length, 1);
   assert.equal(s.start().get("N2")!.stage, "open");
+});
+
+test("nobody is messaged who opted out in the TMS before this server knew them", async (t) => {
+  const s = await setup(t);
+  for (const [id, phone] of [["N1", "9000000001"], ["N2", "9000000001"], ["N3", "9000000003"], ["N4", "9000000004"]] as const) s.desk.invite(event(id, phone));
+  s.tms.states.set("AWB-N1", "opted_out").set("AWB-N3", "closed");
+  const open = (id: string) => s.call(s.desk.link(id)!.token, "/open", {});
+  const copy = (id: string) =>
+    fetch(`${s.base}/api/links/${id}/copied`, {
+      method: "POST",
+      headers: { Authorization: `Basic ${btoa("Asha:a-long-test-password")}`, "Content-Type": "application/json" },
+      body: "{}",
+    }).then(({ status }) => status);
+
+  assert.equal(await copy("N1"), 409);
+  // N2 is the same customer's other shipment.
+  for (const id of ["N1", "N2", "N3"]) assert.deepEqual((await open(id)).body.messages, [], id);
+  assert.equal(s.desk.all().length, 0);
+  assert.deepEqual(s.desk.unopenedLinks().map(({ id }) => id), ["N4"]);
+
+  // When the TMS can't tell, nothing is sent and the page tries again.
+  s.tms.failing.add("state");
+  assert.equal((await open("N4")).status, 500);
+  assert.equal(await copy("N4"), 500);
+  assert.equal(s.desk.all().length, 0);
+  s.tms.failing.clear();
+  assert.equal(await copy("N4"), 200);
+  await Promise.all([open("N4"), open("N4")]);
+  assert.equal(s.desk.get("N4")!.log.length, 1);
 });

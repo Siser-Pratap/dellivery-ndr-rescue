@@ -17,7 +17,7 @@ const MAX_BAD_PINCODES = 3;
 
 export type Tms = Pick<
   TmsClient,
-  "isServiceable" | "bookReattempt" | "updateAddress" | "switchToPrepaid" | "markRto" | "optOut"
+  "messagingState" | "isServiceable" | "bookReattempt" | "updateAddress" | "switchToPrepaid" | "markRto" | "optOut"
 >;
 
 export interface FlowDeps {

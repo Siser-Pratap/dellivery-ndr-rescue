@@ -40,7 +40,7 @@ test("rate limiter holds the call over the limit until the window passes", async
 
 test("a write retried after a 500 and a dropped connection keeps its idempotency key", async () => {
   const { client, calls } = setup((n) =>
-    n === 1 ? new Response("", { status: 500 }) : n === 2 ? new Error("reset") : Response.json({ ok: true }),
+    n === 1 ? new Response("", { status: 500 }) : n === 2 ? new Error("reset") : Response.json({ next_attempt: slot }),
   );
   await client.bookReattempt("AWB1", slot, "key-1");
   assert.deepEqual(calls.map((c) => c.headers.get("Idempotency-Key")), ["key-1", "key-1", "key-1"]);
@@ -113,4 +113,28 @@ test("the list of open NDRs is reported only after a complete sweep", async () =
   fail = false;
   await poller.sweep();
   assert.deepEqual(sweeps, [["NDR1", "NDR2"]]);
+});
+
+test("a write the TMS answers but doesn't save is an error", async () => {
+  const address = { line1: "House 9", landmark: "SBI ATM", city: "Pune", pincode: "411021" };
+  const old = { status: "NDR", payment_mode: "COD", opted_out: false, address: { ...address, line1: "House 1" }, next_attempt: { ...slot, slot: "evening" } };
+  const saved = { status: "RTO_CONFIRMED", payment_mode: "PREPAID_PENDING", opted_out: true, address, next_attempt: slot };
+  for (const write of [
+    (c: TmsClient) => c.bookReattempt("AWB1", slot, "k"),
+    (c: TmsClient) => c.updateAddress("AWB1", address, "k"),
+    (c: TmsClient) => c.switchToPrepaid("AWB1", "k"),
+    (c: TmsClient) => c.markRto("AWB1", "Customer refused", "k"),
+    (c: TmsClient) => c.optOut("AWB1", "k"),
+  ]) {
+    await write(setup(() => Response.json(saved)).client);
+    for (const reply of [old, {}]) await assert.rejects(write(setup(() => Response.json(reply)).client), /not saved/);
+  }
+});
+
+test("reads whether a customer may be messaged", async () => {
+  const state = (body: object) => setup(() => Response.json(body)).client.messagingState("AWB1");
+  assert.equal(await state({ status: "NDR", opted_out: false }), "ok");
+  assert.equal(await state({ status: "NDR", opted_out: true }), "opted_out");
+  assert.equal(await state({ status: "REATTEMPT_SCHEDULED", opted_out: false }), "closed");
+  await assert.rejects(state({}), TmsError);
 });

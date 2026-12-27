@@ -64,8 +64,15 @@ export class TmsClient {
     return this.#request(`/v1/pincodes/${encodeURIComponent(pincode)}`);
   }
 
-  // The docs don't show this reply. `serviceable` and the 404 are guesses until the TMS
-  // probe has run, so anything else is an error rather than a wrong answer.
+  /** Whether the customer may be messaged about this shipment. The open feed still lists people who opted out. */
+  async messagingState(awb: string): Promise<"ok" | "opted_out" | "closed"> {
+    const shipment = fields(await this.getShipment(awb));
+    if (typeof shipment.opted_out !== "boolean" || typeof shipment.status !== "string") {
+      throw new TmsError("Unexpected shipment format", null);
+    }
+    return shipment.opted_out ? "opted_out" : shipment.status === "NDR" ? "ok" : "closed";
+  }
+
   async isServiceable(pincode: string): Promise<boolean> {
     try {
       const body = await this.getPincode(pincode);
@@ -81,31 +88,48 @@ export class TmsClient {
 
   // Every write needs an idempotency key. Without one the TMS does not dedupe, and a
   // retried re-attempt can put the same shipment on a courier's run twice.
+  //
+  // When a key comes back with different details, the TMS answers 200 and keeps the first ones.
+  // So every reply is checked, and a customer is never told about a change that wasn't saved.
 
   bookReattempt(awb: string, reattempt: Reattempt, idempotencyKey: string): Promise<unknown> {
-    return this.#write(awb, "reattempt", reattempt, idempotencyKey);
+    return this.#write(awb, "reattempt", reattempt, idempotencyKey, ({ next_attempt }) => {
+      const saved = fields(next_attempt);
+      return saved.date === reattempt.date && saved.slot === reattempt.slot;
+    });
   }
 
   updateAddress(awb: string, address: AddressUpdate, idempotencyKey: string): Promise<unknown> {
-    return this.#write(awb, "address", address, idempotencyKey);
+    return this.#write(awb, "address", address, idempotencyKey, (shipment) => {
+      const saved = fields(shipment.address);
+      return (["line1", "landmark", "city", "pincode"] as const).every((name) => saved[name] === address[name]);
+    });
   }
 
   switchToPrepaid(awb: string, idempotencyKey: string): Promise<unknown> {
-    return this.#write(awb, "payment-mode", { mode: "prepaid" }, idempotencyKey);
+    return this.#write(awb, "payment-mode", { mode: "prepaid" }, idempotencyKey, ({ payment_mode }) => String(payment_mode).startsWith("PREPAID"));
   }
 
   markRto(awb: string, reason: string, idempotencyKey: string): Promise<unknown> {
-    return this.#write(awb, "rto", { reason }, idempotencyKey);
+    return this.#write(awb, "rto", { reason }, idempotencyKey, ({ status }) => String(status).startsWith("RTO"));
   }
 
   optOut(awb: string, idempotencyKey: string): Promise<unknown> {
-    return this.#write(awb, "opt-out", {}, idempotencyKey);
+    return this.#write(awb, "opt-out", {}, idempotencyKey, ({ opted_out }) => opted_out === true);
   }
 
-  async #write(awb: string, action: string, body: unknown, idempotencyKey: string): Promise<unknown> {
+  async #write(
+    awb: string,
+    action: string,
+    body: unknown,
+    idempotencyKey: string,
+    isSaved: (shipment: Record<string, unknown>) => boolean,
+  ): Promise<unknown> {
     if (!idempotencyKey.trim()) throw new Error(`TMS ${action} needs an idempotency key`);
     const path = `/v1/shipments/${encodeURIComponent(awb)}/${action}`;
-    return this.#request(path, { method: "POST", body, idempotencyKey });
+    const shipment = await this.#request(path, { method: "POST", body, idempotencyKey });
+    if (!isSaved(fields(shipment))) throw new TmsError(`TMS ${action} was answered but not saved`, null);
+    return shipment;
   }
 
   async #request(path: string, options: RequestOptions = {}): Promise<unknown> {
@@ -147,15 +171,14 @@ function retryAfterMs(header: string | null): number {
   return header && Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : 60_000;
 }
 
-// The docs name `next_page` but not the field that holds the events, so take the
-// page's only array. Replace with the real name once the TMS probe has run.
+function fields(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+}
+
 function parseNdrPage(body: unknown): NdrPage {
-  if (typeof body === "object" && body !== null && "next_page" in body) {
-    const arrays = Object.values(body).filter(Array.isArray);
-    const nextPage = body.next_page;
-    if (arrays.length === 1 && (nextPage === null || typeof nextPage === "number")) {
-      return { events: arrays[0] as NdrEvent[], nextPage };
-    }
+  const { data, next_page: nextPage } = fields(body);
+  if (Array.isArray(data) && (nextPage === null || typeof nextPage === "number")) {
+    return { events: data as NdrEvent[], nextPage };
   }
   throw new TmsError("Unexpected NDR page format", null);
 }

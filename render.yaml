@@ -1,5 +1,6 @@
-# Puts the demo online at Render (https://render.com). It uses made-up customers and a
-# stand-in TMS, so it needs no TMS key and holds no real customer data.
+# Puts the app online at Render (https://render.com). With TMS_API_KEY it works on the TMS sandbox,
+# and without it on made-up customers and a stand-in TMS. For test data only: the free plan loses
+# its files whenever it sleeps or restarts.
 services:
   - type: web
     name: ndr-desk-demo
@@ -8,7 +9,7 @@ services:
     region: singapore
     branch: main
     buildCommand: npm ci --omit=dev
-    startCommand: npm run demo
+    startCommand: npm run hosted
     healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
@@ -16,3 +17,8 @@ services:
       # Render makes this up once. Find it under the service's Environment tab.
       - key: DESK_PASSWORD
         generateValue: true
+      # Add it by hand under Environment, never here.
+      - key: TMS_API_KEY
+        sync: false
+      - key: OPS_CONTACT
+        value: the Dellivery desk

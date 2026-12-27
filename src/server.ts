@@ -25,7 +25,7 @@ const handle = app(
     ? {
         password: deskPassword,
         messageCost: messageCost(process.env.MESSAGE_COST_INR),
-        notice: "Chat links aren't sent automatically. Copy them from Not started and send them to customers.",
+        notice: (process.env.RENDER ? "TMS sandbox: chats are lost when this free server sleeps or restarts. " : "") + "Chat links aren't sent automatically. Copy them from Not started and send them to customers.",
       }
     : null,
 );

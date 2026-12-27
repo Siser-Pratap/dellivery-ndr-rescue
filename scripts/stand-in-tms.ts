@@ -13,6 +13,13 @@ export class StandInTms implements Tms {
   /** Actions that should fail, such as "reattempt" or "pincode". */
   failing = new Set<string>();
 
+  /** Shipments the TMS already knows as opted out or closed. */
+  states = new Map<string, "opted_out" | "closed">();
+
+  async messagingState(awb: string): Promise<"ok" | "opted_out" | "closed"> {
+    if (this.failing.has("state")) throw new Error("stand-in failure");
+    return this.states.get(awb) ?? "ok";
+  }
   async isServiceable(pincode: string): Promise<boolean> {
     if (this.failing.has("pincode")) throw new Error("stand-in failure");
     return !pincode.endsWith("999");
