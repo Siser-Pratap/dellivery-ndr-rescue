@@ -13,7 +13,7 @@ export interface DeskScreenOptions {
   desk: Desk;
   /** Everyone on the desk shares it and signs in with their own name. Null turns sign-in off: made-up data only. */
   password: string | null;
-  /** Setting it lets anyone in as a guest, who sees every customer. So only for test data. */
+  /** Setting it lets anyone in as a guest, who can do everything the desk can. So only for test data. */
   guestPassword?: string | null;
   messageCost: number | null;
   /** Shown at the top of the screen. */
@@ -73,14 +73,12 @@ export function deskScreen(options: DeskScreenOptions): Handler {
       const all = desk.all();
       const unopened = desk.unopenedLinks();
       const found = url.searchParams.get("filter") === "unopened" ? listLinks(unopened, url.searchParams) : list(all, url.searchParams);
-      return sendJson(res, { me: who, guest: user.guest, notice, messageCost, metrics: metrics(all, messageCost), unopened: unopened.length, ...found });
+      return sendJson(res, { me: who, notice, messageCost, metrics: metrics(all, messageCost), unopened: unopened.length, ...found });
     }
     const conversation = desk.get(decodeId(rawId));
     if (!conversation) throw new HttpError(404, "Conversation not found.");
     if (action === undefined && req.method === "GET") return sendJson(res, detail(conversation, desk.link(conversation.id)));
     if (action === undefined || req.method !== "POST") throw new HttpError(404, "Not found.");
-
-    if (user.guest) throw new HttpError(403, "Guests can look around, but only the desk can do this.");
 
     const body = await readJson(req);
     await desk.act(conversation.id, (c, now) => {

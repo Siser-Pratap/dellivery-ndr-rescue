@@ -83,7 +83,7 @@ Every open NDR gets a private link such as `https://your-server/chat#secret`. Th
 
 Set `DESK_PASSWORD` in `.env` and open the server's address. The home page has the sign-in form, where each person gives their own name and the shared password. They stay signed in for 12 hours, or until the server restarts. Use HTTPS anywhere but your own computer.
 
-With `GUEST_PASSWORD` set (at least 12 characters), the home page has a **Continue as guest** button that needs no password. Anyone with the address can then see every customer, phone numbers and addresses included, and open chat links. Guests can't take over, reply or finish. The server allows this only with the TMS sandbox.
+With `GUEST_PASSWORD` set (at least 12 characters), the home page has a **Continue as guest** button that needs no password. Anyone with the address can then see every customer, phone numbers and addresses included, and do everything the desk can: take over, reply, hand back and finish. Their name shows that they are a guest. The server allows this only with the TMS sandbox.
 
 - **Finish** only records what the desk already did in the TMS. It writes nothing there itself.
 - **Re-attempts booked** is not a count of deliveries. The screen shows deliveries as not known until the TMS status is connected.

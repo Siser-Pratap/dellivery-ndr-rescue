@@ -39,7 +39,7 @@ const handle = app(
   deskPassword
     ? {
         password: deskPassword,
-        // Guests see every customer, so they are only let in while the TMS holds test data.
+        // Guests can do everything the desk can, so they are only let in while the TMS holds test data.
         guestPassword: isSandbox ? process.env.GUEST_PASSWORD || null : null,
         messageCost: messageCost(process.env.MESSAGE_COST_INR) ?? (showSamples ? DEMO_MESSAGE_COST_INR : null),
         notice: (showSamples ? SAMPLES_NOTICE : "") + (process.env.RENDER ? "TMS sandbox: chats are lost when this free server sleeps or restarts. " : "") + "Chat links aren't sent automatically. Copy them from Not started and send them to customers.",

@@ -234,7 +234,7 @@ test("a booking that may not be saved stays with the desk after STOP", async (t)
   await assert.rejects(desk.act("N1", checkedInTms), /nothing left/);
 });
 
-test("guests get in with one click and can look around, but not act", async (t) => {
+test("guests get in with one click and can do everything the desk can", async (t) => {
   const desk = setup(t).start();
   desk.open(testEvent("N1", NR));
   const password = "a-long-test-password";
@@ -260,12 +260,22 @@ test("guests get in with one click and can look around, but not act", async (t) 
   assert.match(setCookie, /HttpOnly; SameSite=Lax; Secure$/);
   const guest = { Cookie: setCookie.split(";")[0]! };
   const overview = await read("/api/conversations?filter=all", guest);
-  assert.deepEqual([overview.me, overview.guest, overview.total], ["Guest", true, 1]);
+  assert.match(overview.me, /^Guest \d{4}$/);
+  assert.equal(overview.total, 1);
   assert.equal((await read("/api/conversations/N1", guest)).id, "N1");
-  for (const action of ["take-over", "reply", "hand-back", "checked", "finish"]) {
-    assert.equal((await post(`/api/conversations/N1/${action}`, { text: "Hi", result: "none" }, guest)).status, 403, action);
-  }
-  assert.equal(desk.get("N1")!.stage, "open");
+  const act = async (action: string) => {
+    const response = await post(`/api/conversations/N1/${action}`, { text: "Hi", result: "none" }, guest);
+    assert.equal(response.status, 200, action);
+    return (await response.json()) as Record<string, any>;
+  };
+  assert.equal((await act("take-over")).takenBy, overview.me);
+  assert.equal((await act("reply")).log.at(-1).by, overview.me);
+  assert.equal((await act("hand-back")).takenBy, null);
+  await act("take-over");
+  await act("finish");
+  assert.equal(desk.get("N1")!.stage, "closed");
+  // Signed out, none of this works.
+  assert.equal((await post("/api/conversations/N1/take-over", {})).status, 401);
   // A guest can't pass for someone on the desk, and there are no guests unless a guest password is set.
   const named = await post("/api/session", { name: "Asha", password: "look-around-demo" });
   assert.equal((await read("/api/session", { Cookie: named.headers.get("set-cookie")!.split(";")[0]! })).user.name, "Asha (guest)");
