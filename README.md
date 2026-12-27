@@ -2,6 +2,8 @@
 
 A chat agent that turns failed cash-on-delivery attempts (NDRs) into correct updates in Dellivery's transport system (TMS), with no duplicate writes.
 
+[ARCHITECTURE.md](ARCHITECTURE.md) explains how it is built and why.
+
 ## Status
 
 Working:
@@ -59,7 +61,7 @@ npm run demo
 3. When it is live, open the service's **Environment** tab and copy `DESK_PASSWORD`.
 4. Open the service's address. Sign in with any name and that password, or continue as a guest if you added a `GUEST_PASSWORD` there.
 
-It starts with made-up customers. To connect it to the TMS sandbox, add `TMS_API_KEY` in the same **Environment** tab and save. Render restarts, and the open NDRs fill **Not started** within about five minutes. Remove the key to go back to the demo.
+It starts with made-up customers only. To connect it to the TMS sandbox, add `TMS_API_KEY` in the same **Environment** tab and save. Render restarts, and the open NDRs fill **Not started** within about five minutes. Remove the key to go back to the demo.
 
 Before showing it to someone:
 
@@ -94,7 +96,7 @@ With `GUEST_PASSWORD` set (at least 12 characters), the home page has a **Contin
 ## Rules the agent must follow
 
 - **Poll first.** The webhook drops events. Sweeps use 10 of the 30 requests a minute; the other 20 are for writes and lookups.
-- **No addresses or phone numbers go to the LLM or into logs.** Addresses are parsed locally.
+- **No addresses or phone numbers go to an LLM or into logs.** The agent uses no LLM, and addresses are parsed locally.
 - **Confirm, then write.** Ask only for what's missing and write to the TMS on the customer's yes.
 - **STOP is final.** Call the opt-out endpoint and never message that customer again.
 - **Abuse and discount demands write nothing to the TMS.** Never promise a discount, refund or free delivery.
