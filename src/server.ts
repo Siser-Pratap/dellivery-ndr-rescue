@@ -7,7 +7,8 @@ import { TmsClient } from "./tms/client.ts";
 import { NdrPoller } from "./tms/poller.ts";
 
 const port = Number(process.env.PORT || 3000);
-const baseUrl = process.env.TMS_BASE_URL || "https://d2fx6o52qv8n2b.cloudfront.net";
+const SANDBOX_URL = "https://d2fx6o52qv8n2b.cloudfront.net";
+const baseUrl = process.env.TMS_BASE_URL || SANDBOX_URL;
 const apiKey = process.env.TMS_API_KEY;
 const deskPassword = process.env.DESK_PASSWORD;
 
@@ -24,7 +25,8 @@ const handle = app(
   deskPassword
     ? {
         password: deskPassword,
-        guestPassword: process.env.GUEST_PASSWORD || null,
+        // Guests see every customer, so they are only let in while the TMS holds test data.
+        guestPassword: baseUrl.replace(/\/+$/, "") === SANDBOX_URL ? process.env.GUEST_PASSWORD || null : null,
         messageCost: messageCost(process.env.MESSAGE_COST_INR),
         notice: (process.env.RENDER ? "TMS sandbox: chats are lost when this free server sleeps or restarts. " : "") + "Chat links aren't sent automatically. Copy them from Not started and send them to customers.",
       }

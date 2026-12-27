@@ -232,7 +232,7 @@ test("a booking that may not be saved stays with the desk after STOP", async (t)
   await assert.rejects(desk.act("N1", checkedInTms), /nothing left/);
 });
 
-test("each guest gets a demo desk of their own, and signing out ends the session", async (t) => {
+test("guests get in with one click and can look around, but not act", async (t) => {
   const desk = setup(t).start();
   desk.open(testEvent("N1", NR));
   const password = "a-long-test-password";
@@ -252,28 +252,30 @@ test("each guest gets a demo desk of their own, and signing out ends the session
   assert.deepEqual(home, { user: null, needsPassword: true, guests: true });
   assert.doesNotMatch(JSON.stringify(home), /a-long-test|look-around/);
 
-  const reply = await post("/api/session", { name: "", password: "look-around-demo" }, { "X-Forwarded-Proto": "https" });
+  const reply = await post("/api/session", { name: "", asGuest: true }, { "X-Forwarded-Proto": "https" });
+  assert.deepEqual(await reply.json(), {});
   const setCookie = reply.headers.get("set-cookie")!;
   assert.match(setCookie, /HttpOnly; SameSite=Lax; Secure$/);
   const guest = { Cookie: setCookie.split(";")[0]! };
   const overview = await read("/api/conversations?filter=all", guest);
-  assert.deepEqual([overview.me, overview.total, overview.unopened], ["Guest", 14, 3]);
-  assert.ok(overview.metrics.booked > 0 && overview.metrics.costPerBooking > 0);
-  assert.match(overview.notice, /made-up customers/);
-  // The real customer can't be reached, not even by guessing the number.
-  assert.equal((await fetch(`${base}/api/conversations/N1`, { headers: guest })).status, 404);
-  assert.equal((await post("/api/links/N1/copied", {}, guest)).status, 404);
-
-  // Guests can act, and other guests and the real desk don't notice.
-  const waiting = overview.items.find((c: { needsDesk: boolean; takenBy: string | null }) => c.needsDesk && !c.takenBy);
-  assert.equal((await post(`/api/conversations/${waiting.id}/take-over`, {}, guest)).status, 200);
-  const cookieOf = async (password: string) => ({
-    Cookie: (await post("/api/session", { name: "Asha", password })).headers.get("set-cookie")!.split(";")[0]!,
+  assert.deepEqual([overview.me, overview.guest, overview.total], ["Guest", true, 1]);
+  assert.equal((await read("/api/conversations/N1", guest)).id, "N1");
+  for (const action of ["take-over", "reply", "hand-back", "checked", "finish"]) {
+    assert.equal((await post(`/api/conversations/N1/${action}`, { text: "Hi", result: "none" }, guest)).status, 403, action);
+  }
+  assert.equal(desk.get("N1")!.stage, "open");
+  // A guest can't pass for someone on the desk, and there are no guests unless a guest password is set.
+  const named = await post("/api/session", { name: "Asha", password: "look-around-demo" });
+  assert.equal((await read("/api/session", { Cookie: named.headers.get("set-cookie")!.split(";")[0]! })).user.name, "Asha (guest)");
+  const noGuests = deskScreen({ desk, password, messageCost: null, notice: null });
+  const closed = createServer((req, res) => void noGuests(req, res)).listen(0, "127.0.0.1");
+  await new Promise((resolve) => closed.once("listening", resolve));
+  t.after(() => closed.close());
+  const refused = await fetch(`http://127.0.0.1:${(closed.address() as AddressInfo).port}/api/session`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ asGuest: true }),
   });
-  const other = await cookieOf("look-around-demo");
-  assert.equal((await read(`/api/conversations/${waiting.id}`, guest)).takenBy, "Guest");
-  assert.equal((await read(`/api/conversations/${waiting.id}`, other)).takenBy, null);
-  const real = await read("/api/conversations?filter=all", await cookieOf(password));
-  assert.deepEqual(real.items.map((c: { id: string }) => c.id), ["N1"]);
+  assert.equal(refused.status, 401);
   assert.match((await post("/api/session/end", {}, guest)).headers.get("set-cookie")!, /^ndr_session=; Path=\/; Max-Age=0/);
 });

@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { HttpError } from "../http.ts";
 
@@ -9,8 +9,8 @@ const WRONG_PASSWORD_WAIT_MS = 500;
 
 export interface User {
   name: string;
-  /** Set for guests: which demo desk is theirs. They never see the real one. */
-  guest: string | null;
+  /** Guests see everything and can open chat links, but can't act for the desk. */
+  guest: boolean;
 }
 
 /**
@@ -36,7 +36,7 @@ export class Sessions {
 
   /** Who sent the request, or null when nobody is signed in. Without a password everyone is the desk. */
   user(req: IncomingMessage): User | null {
-    if (this.#password === null) return { name: "Demo desk", guest: null };
+    if (this.#password === null) return { name: "Demo desk", guest: false };
     const value = new RegExp(`(?:^|;\\s*)${COOKIE}=([\\w-]+)\\.([\\w-]+)`).exec(req.headers.cookie ?? "");
     if (!value || !same(value[2]!, this.#sign(value[1]!))) return null;
     const { name, guest, until } = JSON.parse(Buffer.from(value[1]!, "base64url").toString("utf8"));
@@ -49,17 +49,18 @@ export class Sessions {
     return { user: user && { name: user.name }, needsPassword: this.#password !== null, guests: this.#password !== null && this.#guestPassword !== null };
   }
 
-  async signIn(req: IncomingMessage, res: ServerResponse, { name, password }: Record<string, unknown>): Promise<void> {
+  async signIn(req: IncomingMessage, res: ServerResponse, { name, password, asGuest }: Record<string, unknown>): Promise<void> {
     const typed = typeof password === "string" ? password : "";
     const isDesk = this.#password !== null && same(typed, this.#password);
-    const guest = !isDesk && this.#guestPassword !== null && same(typed, this.#guestPassword);
+    // The button on the home page needs no password. Typing the guest password works too.
+    const guest = !isDesk && this.#guestPassword !== null && (asGuest === true || same(typed, this.#guestPassword));
     if (!isDesk && !guest) {
       await new Promise((resolve) => setTimeout(resolve, WRONG_PASSWORD_WAIT_MS));
       throw new HttpError(401, "That password isn't right.");
     }
     const given = typeof name === "string" ? name.trim().slice(0, 60) : "";
     if (!given && !guest) throw new HttpError(400, "Enter your name, so others can see who is handling a chat.");
-    const user: User = { name: given || "Guest", guest: guest ? randomUUID() : null };
+    const user: User = { name: guest ? (given ? `${given} (guest)` : "Guest") : given, guest };
     const data = Buffer.from(JSON.stringify({ ...user, until: Date.now() + LIFETIME_S * 1000 })).toString("base64url");
     setCookie(req, res, `${data}.${this.#sign(data)}`, LIFETIME_S);
   }

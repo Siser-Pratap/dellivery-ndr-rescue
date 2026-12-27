@@ -27,7 +27,9 @@ const DESK_REASONS = {
 };
 
 let me = "";
+let guest = false;
 let filter = "desk";
+let filterChosen = false;
 let selected = null;
 let current = null;
 let busy = false;
@@ -244,7 +246,9 @@ function showDetail(c) {
   const mine = c.stage === "ops" && c.takenBy === me;
   $("composer").hidden = !mine;
   const actions = [];
-  if (mine) {
+  if (guest) {
+    actions.push(el("span", "quiet", "Guests can read chats and open chat links. Only the desk can reply or finish them."));
+  } else if (mine) {
     const unsaved = c.opsReason?.endsWith("_not_saved");
     if (!unsaved && !c.outcome) actions.push(actionButton("Hand back to agent", "hand-back", {}));
     actions.push(
@@ -309,6 +313,14 @@ async function refresh() {
     // A newer refresh or an action in progress will bring fresher data.
     if (turn !== latest || busy) return;
     me = overview.me;
+    guest = overview.guest;
+    // Before the first chat there is nothing to see but the customers who haven't started.
+    if (!filterChosen && overview.metrics.conversations === 0 && overview.unopened > 0) {
+      filterChosen = true;
+      filter = "unopened";
+      showFilter();
+      return void refresh();
+    }
     $("sign-out").hidden = me === "Demo desk";
     $("me").textContent = `Signed in as ${me}`;
     $("notice").hidden = !overview.notice;
@@ -333,6 +345,7 @@ function showFilter() {
 $("filters").onclick = ({ target }) => {
   if (!target.dataset.filter) return;
   filter = target.dataset.filter;
+  filterChosen = true;
   showFilter();
   void refresh();
 };

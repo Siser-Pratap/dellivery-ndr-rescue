@@ -1,14 +1,12 @@
 import { chatPage } from "./chat/http.ts";
 import type { Desk } from "./conversation/desk.ts";
-import { GuestDesks } from "./demo/guests.ts";
 import { deskScreen, type DeskScreenOptions } from "./desk/http.ts";
 import type { Handler } from "./http.ts";
 
 /** The customer chat at /chat, and the desk screen everywhere else. Null leaves the desk screen off. */
-export function app(desk: Desk, screenOptions: Omit<DeskScreenOptions, "desk" | "guests"> | null): Handler {
-  const guests = new GuestDesks();
-  const chat = chatPage((token) => (desk.linkFor(token) ? desk : guests.withLink(token)));
-  const screen = screenOptions && deskScreen({ desk, guests, ...screenOptions });
+export function app(desk: Desk, screenOptions: Omit<DeskScreenOptions, "desk"> | null): Handler {
+  const chat = chatPage(desk);
+  const screen = screenOptions && deskScreen({ desk, ...screenOptions });
   return async (req, res) => {
     const path = (req.url ?? "/").split("?")[0]!;
     if (/^\/(api\/)?chat(\/|\.|$)/.test(path)) return chat(req, res);

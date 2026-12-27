@@ -25,12 +25,12 @@ function show({ user, needsPassword, guests }) {
   $("sign-out").hidden = !needsPassword;
 }
 
-async function signIn(password) {
+async function signIn(how) {
   const buttons = document.querySelectorAll(".card button");
   for (const button of buttons) button.disabled = true;
   showError("");
   try {
-    await session("", { name: $("name").value, password });
+    await session("", { name: $("name").value, ...how });
     location.href = "/desk";
   } catch (error) {
     showError(error instanceof TypeError ? "Can't reach the server. Please try again." : error.message);
@@ -41,8 +41,9 @@ async function signIn(password) {
 
 $("sign-in").onsubmit = (event) => {
   event.preventDefault();
-  void signIn($("password").value);
+  void signIn({ password: $("password").value });
 };
+$("as-guest").onclick = () => void signIn({ asGuest: true });
 $("sign-out").onclick = async () => show(await session("/end", {}));
 
 // Also when the browser's back button brings the page back.

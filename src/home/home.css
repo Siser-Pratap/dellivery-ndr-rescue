@@ -38,8 +38,7 @@ button:disabled { opacity: .6; cursor: default; }
 .card :focus-visible { outline-color: var(--accent); }
 .error { margin-bottom: 12px; color: var(--bad); font-weight: 600; }
 .guest { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
-.guest p { color: var(--quiet); font-size: 15px; }
-#who { margin-bottom: 10px; }
+.guest p, #who { margin-bottom: 10px; }
 #sign-out { margin-top: 10px; }
 
 figure { position: relative; justify-self: center; width: min(100%, 400px); }

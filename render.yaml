@@ -17,7 +17,7 @@ services:
       # Render makes this up once. Find it under the service's Environment tab.
       - key: DESK_PASSWORD
         generateValue: true
-      # Add these two by hand under Environment, never here. Guests get made-up customers only.
+      # Add these two by hand under Environment, never here. GUEST_PASSWORD turns guest sign-in on.
       - key: GUEST_PASSWORD
         sync: false
       - key: TMS_API_KEY

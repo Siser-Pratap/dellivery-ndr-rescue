@@ -57,7 +57,7 @@ npm run demo
 1. Sign in to Render with GitHub and give it access to this repository.
 2. Choose **New > Blueprint**, pick this repository and apply it.
 3. When it is live, open the service's **Environment** tab and copy `DESK_PASSWORD`.
-4. Open the service's address. Sign in with any name and that password, or with a `GUEST_PASSWORD` you add there yourself.
+4. Open the service's address. Sign in with any name and that password, or continue as a guest if you added a `GUEST_PASSWORD` there.
 
 It starts with made-up customers. To connect it to the TMS sandbox, add `TMS_API_KEY` in the same **Environment** tab and save. Render restarts, and the open NDRs fill **Not started** within about five minutes. Remove the key to go back to the demo.
 
@@ -83,7 +83,7 @@ Every open NDR gets a private link such as `https://your-server/chat#secret`. Th
 
 Set `DESK_PASSWORD` in `.env` and open the server's address. The home page has the sign-in form, where each person gives their own name and the shared password. They stay signed in for 12 hours, or until the server restarts. Use HTTPS anywhere but your own computer.
 
-Give guests the `GUEST_PASSWORD`, which must have at least 12 characters and is never shown on the site. Each guest gets a desk of their own with made-up customers and a stand-in TMS, where they can try everything. They never see the real desk, and their changes are lost when the server restarts.
+With `GUEST_PASSWORD` set (at least 12 characters), the home page has a **Continue as guest** button that needs no password. Anyone with the address can then see every customer, phone numbers and addresses included, and open chat links. Guests can't take over, reply or finish. The server allows this only with the TMS sandbox.
 
 - **Finish** only records what the desk already did in the TMS. It writes nothing there itself.
 - **Re-attempts booked** is not a count of deliveries. The screen shows deliveries as not known until the TMS status is connected.

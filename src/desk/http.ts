@@ -3,8 +3,6 @@ import type { Conversation } from "../conversation/flow.ts";
 import { checkedInTms, DeskError, deskReply, finish, handBack, needsDesk, outcome, takeOver } from "../conversation/takeover.ts";
 import type { ChatLink } from "../conversation/store.ts";
 import { asset, HttpError, readJson, safely, sendAsset, sendJson, type Assets, type Handler } from "../http.ts";
-import { DEMO_MESSAGE_COST_INR, DEMO_NOTICE } from "../demo/desk.ts";
-import { GuestDesks } from "../demo/guests.ts";
 import { metrics } from "./metrics.ts";
 import { Sessions } from "./session.ts";
 
@@ -12,10 +10,9 @@ const MAX_LISTED = 200;
 
 export interface DeskScreenOptions {
   desk: Desk;
-  guests?: GuestDesks;
   /** Everyone on the desk shares it and signs in with their own name. Null turns sign-in off: made-up data only. */
   password: string | null;
-  /** For guests, who get made-up customers. Leave out for no guests. */
+  /** Setting it lets anyone in as a guest, who sees every customer. So only for test data. */
   guestPassword?: string | null;
   messageCost: number | null;
   /** Shown at the top of the screen. */
@@ -24,7 +21,7 @@ export interface DeskScreenOptions {
 
 /** Serves the public home page, the desk screen and the API behind it. */
 export function deskScreen(options: DeskScreenOptions): Handler {
-  const { password, guestPassword = null, guests = new GuestDesks() } = options;
+  const { desk, password, guestPassword = null, messageCost, notice } = options;
   const sessions = new Sessions(password, guestPassword);
   const assets: Assets = {
     "/": asset(new URL("../home/index.html", import.meta.url), "text/html"),
@@ -58,10 +55,6 @@ export function deskScreen(options: DeskScreenOptions): Handler {
     }
     if (!user) throw new HttpError(401, "Please sign in.");
     const who = user.name;
-    // Everything below works on this desk only, so guests can't reach real customers.
-    const { desk, messageCost, notice } = user.guest
-      ? { desk: await guests.get(user.guest), messageCost: DEMO_MESSAGE_COST_INR, notice: DEMO_NOTICE }
-      : options;
 
     if (resource === "links" && action === "copied" && req.method === "POST") {
       await readJson(req);
@@ -79,12 +72,14 @@ export function deskScreen(options: DeskScreenOptions): Handler {
       const all = desk.all();
       const unopened = desk.unopenedLinks();
       const found = url.searchParams.get("filter") === "unopened" ? listLinks(unopened, url.searchParams) : list(all, url.searchParams);
-      return sendJson(res, { me: who, notice, messageCost, metrics: metrics(all, messageCost), unopened: unopened.length, ...found });
+      return sendJson(res, { me: who, guest: user.guest, notice, messageCost, metrics: metrics(all, messageCost), unopened: unopened.length, ...found });
     }
     const conversation = desk.get(decodeId(rawId));
     if (!conversation) throw new HttpError(404, "Conversation not found.");
     if (action === undefined && req.method === "GET") return sendJson(res, detail(conversation, desk.link(conversation.id)));
     if (action === undefined || req.method !== "POST") throw new HttpError(404, "Not found.");
+
+    if (user.guest) throw new HttpError(403, "Guests can look around, but only the desk can do this.");
 
     const body = await readJson(req);
     await desk.act(conversation.id, (c, now) => {

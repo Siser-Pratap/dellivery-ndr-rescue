@@ -243,36 +243,3 @@ test("nobody is messaged who opted out in the TMS before this server knew them",
   await Promise.all([open("N4"), open("N4")]);
   assert.equal(s.desk.get("N4")!.log.length, 1);
 });
-
-test("a guest's chat link reaches that guest's demo desk only", async (t) => {
-  const tms = new StandInTms();
-  const desk = new Desk({ tms, opsContact: "OPS" });
-  const handle = app(desk, { password: "a-long-test-password", guestPassword: "look-around-demo", messageCost: null, notice: null });
-  const server = createServer((req, res) => void handle(req, res)).listen(0, "127.0.0.1");
-  await new Promise((resolve) => server.once("listening", resolve));
-  t.after(() => server.close());
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const send = async (path: string, headers: Record<string, string>, body?: unknown) => {
-    const response = await fetch(base + path, {
-      method: body ? "POST" : "GET",
-      headers: { "Content-Type": "application/json", ...headers },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-    });
-    return { cookie: response.headers.get("set-cookie")?.split(";")[0] ?? "", body: (await response.json()) as Record<string, any> };
-  };
-  const guests = [];
-  for (let i = 0; i < 2; i++) guests.push({ Cookie: (await send("/api/session", {}, { password: "look-around-demo" })).cookie });
-  const lists = await Promise.all(guests.map((guest) => send("/api/conversations?filter=unopened", guest)));
-  const [mine, theirs] = lists.map(({ body }) => body.links.find((link: { reason: string }) => link.reason === NR));
-  assert.equal(mine.id, theirs.id);
-  assert.notEqual(mine.token, theirs.token);
-
-  const chat = { Authorization: `Bearer ${mine.token}` };
-  await send("/api/chat/open", chat, {});
-  await send("/api/chat/messages", chat, { id: "message-1", text: "day after tomorrow evening" });
-  const { body } = await send("/api/chat/messages", chat, { id: "message-2", text: "yes" });
-  assert.equal(body.messages.length, 5);
-  const totals = await Promise.all(guests.map((guest) => send("/api/conversations?filter=all", guest)));
-  assert.deepEqual(totals.map((reply) => reply.body.total), [15, 14]);
-  assert.equal(desk.all().length + tms.writes.length, 0);
-});
