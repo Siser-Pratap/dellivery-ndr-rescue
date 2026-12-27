@@ -70,10 +70,10 @@ export function checkedInTms(c: Conversation): void {
 
 /** After a restart: a write that was in progress may or may not have reached the TMS. */
 export function recoverInterrupted(c: Conversation): boolean {
-  if (!c.saving) return false;
-  c.opsReason = `${c.saving}_not_saved`;
-  if (c.saving !== "opt_out") c.stage = "ops";
-  c.saving = null;
+  if (!c.saving.length) return false;
+  c.opsReason = `${c.saving.includes("opt_out") ? "opt_out" : c.saving[0]}_not_saved`;
+  if (c.stage !== "opted_out") c.stage = "ops";
+  c.saving = [];
   return true;
 }
 

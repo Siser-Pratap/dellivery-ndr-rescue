@@ -99,3 +99,18 @@ test("an event whose handover fails is offered again on the next sweep", async (
   await assert.rejects(poller.sweep());
   assert.equal(await poller.sweep(), 1);
 });
+
+test("the list of open NDRs is reported only after a complete sweep", async () => {
+  const sweeps: string[][] = [];
+  let fail = true;
+  const listOpenNdrs = async (page = 1) => {
+    if (page === 2 && fail) throw new Error("boom");
+    return { events: [{ ndr_id: `NDR${page}` } as NdrEvent], nextPage: page === 1 ? 2 : null };
+  };
+  const poller = new NdrPoller({ listOpenNdrs }, () => {}, (open) => void sweeps.push([...open]));
+  await assert.rejects(poller.sweep());
+  assert.deepEqual(sweeps, []);
+  fail = false;
+  await poller.sweep();
+  assert.deepEqual(sweeps, [["NDR1", "NDR2"]]);
+});

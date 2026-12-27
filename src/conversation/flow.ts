@@ -1,10 +1,11 @@
 import { applyReply, emptyDraft, missingFields, type AddressDraft, type AddressField } from "../address/parser.ts";
 import { guard } from "../rules/guard.ts";
-import { bookableSlot } from "../rules/reattempt-date.ts";
+import { allowedDates, bookableSlot, istDate } from "../rules/reattempt-date.ts";
 import { guardReply } from "../rules/replies.ts";
 import type { TmsClient } from "../tms/client.ts";
 import type { AddressUpdate, NdrEvent, Slot } from "../tms/types.ts";
-import { readAnswer, readIntent, saysYes, type When } from "./intent.ts";
+import type { When } from "../when.ts";
+import { confirmsReattempt, isCourtesy, readAnswer, readIntent, saysYes, type Intent } from "./intent.ts";
 import { detectLanguage, openingLanguage, type Language } from "./language.ts";
 import { say, slotValues, type MessageKey } from "./messages.ts";
 
@@ -69,8 +70,8 @@ export interface Conversation {
   takenBy: string | null;
   /** A TMS change the desk made itself and reported here. */
   deskOutcome: { kind: "reattempt" | "rto"; at: number } | null;
-  /** The TMS write in progress. Still set after a restart if the server stopped part-way. */
-  saving: Request["kind"] | "opt_out" | null;
+  /** TMS writes in progress. Still there after a restart if the server stopped part-way. */
+  saving: (Request["kind"] | "opt_out")[];
   question: Question;
   pending: Request | null;
   askedToStop: boolean;
@@ -113,7 +114,7 @@ export function startConversation(event: NdrEvent, now: Date): Conversation {
     opsReason: null,
     takenBy: null,
     deskOutcome: null,
-    saving: null,
+    saving: [],
     question: { key, values: { brand: event.brand } },
     pending: null,
     askedToStop: false,
@@ -159,7 +160,13 @@ export function unsavedWrite(c: Conversation): boolean {
 export function stopMessaging(c: Conversation): void {
   c.stage = "opted_out";
   c.takenBy = null;
+  c.askedToStop = false;
   if (unsavedWrite(c)) return;
+  if (c.saving.length) {
+    // The desk needs to know what was being saved if it fails.
+    c.opsReason = null;
+    return;
+  }
   c.opsReason = null;
   c.pending = null;
 }
@@ -188,7 +195,7 @@ async function respond(c: Conversation, message: string, now: Date, deps: FlowDe
   // STOP counts at every stage, including when the desk has taken over.
   if (verdict === "opt_out" || (c.askedToStop && verdict === null && answer === "yes")) {
     stopMessaging(c);
-    c.saving = "opt_out";
+    c.saving.push("opt_out");
     deps.save?.(c);
     try {
       await deps.tms.optOut(c.awb, `${c.id}-opt-out`);
@@ -196,17 +203,21 @@ async function respond(c: Conversation, message: string, now: Date, deps: FlowDe
       // Still never messaged from here, but the desk has to record it in the TMS.
       c.opsReason = "opt_out_not_saved";
     }
-    c.saving = null;
+    c.saving = c.saving.filter((kind) => kind !== "opt_out");
     return guardReply("opt_out", c.language, deps.opsContact);
   }
 
   if (c.stage === "ops") return null;
   if (c.stage !== "open") {
-    const { reattempt, prepaid, rto, when } = readIntent(message, now);
-    const address = applyReply(emptyDraft, message);
-    const wantsMore = reattempt || prepaid || rto || when.date || when.slot || address.line1 || address.pincode;
-    // What the TMS does with a change after confirming is unknown, so a person handles it.
-    return wantsMore ? handOver(c, "change_after_close") : null;
+    c.askedToStop = false;
+    if (verdict === "abuse" || isCourtesy(message)) return null;
+    if (verdict === "opt_out_unclear") {
+      c.askedToStop = true;
+      return guardReply("opt_out_unclear", c.language, deps.opsContact);
+    }
+    // A question, a problem or a change. What the TMS does with a change after confirming is
+    // unknown, so a person handles all of them.
+    return handOver(c, "wrote_after_close");
   }
 
   if (verdict === "abuse") {
@@ -233,6 +244,9 @@ async function respond(c: Conversation, message: string, now: Date, deps: FlowDe
   if (c.pending && answer === "yes") return write(c, c.pending, now, deps);
 
   const intent = readIntent(message, now);
+  if (c.pending?.kind === "reattempt" && confirmsReattempt(message, c.pending, intent)) return write(c, c.pending, now, deps);
+  const ruledOut = dropRuledOut(c, intent);
+  if (intent.flexible) intent.when = flexibleWhen(c, intent, now);
   const hasWhen = Boolean(intent.when.date || intent.when.slot);
   const wantsSomething = intent.reattempt || intent.prepaid || intent.rto || hasWhen;
 
@@ -242,6 +256,8 @@ async function respond(c: Conversation, message: string, now: Date, deps: FlowDe
     c.address = draft;
     c.needsAddress = true;
     c.missed = 0;
+    // "House 9, ... Come tomorrow evening": offered once the address is saved.
+    c.when = { ...c.when, ...intent.when };
     return nextForAddress(c, deps);
   }
 
@@ -254,6 +270,13 @@ async function respond(c: Conversation, message: string, now: Date, deps: FlowDe
     return confirm(c, { kind: "rto", reason: intent.notOrdered ? "Customer says not ordered" : "Customer refused" });
   }
   if (hasWhen) c.when = { ...c.when, ...intent.when };
+  if (intent.newAddress && !c.needsAddress) {
+    c.pending = null;
+    c.needsAddress = true;
+    c.missed = 0;
+    return askNext(c, addressQuestion(c));
+  }
+  if (intent.newAddress && hasWritten(c, "address")) return handOver(c, "address_changed_again");
   if (intent.prepaid && !hasWritten(c, "prepaid")) return confirm(c, { kind: "prepaid" });
   if (c.pending && answer === "no" && !wantsSomething) {
     const { kind } = c.pending;
@@ -267,9 +290,31 @@ async function respond(c: Conversation, message: string, now: Date, deps: FlowDe
     c.missed = 0;
     return nextForSlot(c, now);
   }
+  if (ruledOut && !c.pending) return missed(c, slotQuestion(c));
   // Includes "yes, but call me first": a plain yes is still needed before anything is written.
   if (answer !== null || (c.pending && saysYes(message))) return missed(c, c.question);
   return missed(c, c.question, true);
+}
+
+/** Forgets a day or time the customer has just ruled out. Returns whether they ruled anything out. */
+function dropRuledOut(c: Conversation, { ruledOut }: Intent): boolean {
+  if (!ruledOut.dates.length && !ruledOut.slots.length) return false;
+  const { date, slot } = c.when;
+  c.when = {
+    ...(date && !ruledOut.dates.includes(date) && { date }),
+    ...(slot && !ruledOut.slots.includes(slot) && { slot }),
+  };
+  if (c.pending?.kind === "reattempt" && (c.when.date !== date || c.when.slot !== slot)) c.pending = null;
+  return true;
+}
+
+/** "Any time" gets the next open day, keeping whatever part the customer did choose. */
+function flexibleWhen(c: Conversation, { when, ruledOut }: Intent, now: Date): When {
+  const days = allowedDates(now).filter((date) => date > istDate(now) && !ruledOut.dates.includes(date));
+  const slots = (["morning", "afternoon", "evening"] as const).filter((slot) => !ruledOut.slots.includes(slot));
+  const date = when.date ?? c.when.date ?? days[0];
+  const slot = when.slot ?? c.when.slot ?? slots[0];
+  return { ...(date && { date }), ...(slot && { slot }) };
 }
 
 /** The updated address when this message adds to it, otherwise null. */
@@ -287,7 +332,7 @@ function readAddress(c: Conversation, message: string, wantsSomething: boolean):
   return applyReply(c.address, message, asked);
 }
 
-async function nextForAddress(c: Conversation, deps: FlowDeps): Promise<string> {
+async function nextForAddress(c: Conversation, deps: FlowDeps): Promise<string | null> {
   c.pending = null;
   const { line1, landmark, pincode, rejectedPincode } = c.address;
 
@@ -299,8 +344,10 @@ async function nextForAddress(c: Conversation, deps: FlowDeps): Promise<string> 
     try {
       served = await deps.tms.isServiceable(pincode);
     } catch {
+      if (hasStopped(c)) return null;
       return handOver(c, "pincode_check_failed");
     }
+    if (hasStopped(c)) return null;
     if (!served) {
       c.address = { ...c.address, pincode: null };
       return badPincode(c, "notServed", pincode);
@@ -326,10 +373,14 @@ function addressQuestion(c: Conversation): Question {
 function nextForSlot(c: Conversation, now: Date): string {
   c.pending = null;
   const { date, slot } = c.when;
-  if (!date || !slot) return askNext(c, { key: date ? "askSlot" : slot ? "askDay" : "askWhen" });
+  if (!date || !slot) return askNext(c, slotQuestion(c));
   const offer = bookableSlot(date, slot, now);
   c.when = { date: offer.date, slot };
   return confirm(c, { kind: "reattempt", date: offer.date, slot }, offer.changed);
+}
+
+function slotQuestion({ when }: Conversation): Question {
+  return { key: when.date ? "askSlot" : when.slot ? "askDay" : "askWhen" };
 }
 
 function confirm(c: Conversation, request: Request, changed = false): string {
@@ -347,7 +398,7 @@ function confirm(c: Conversation, request: Request, changed = false): string {
   }
 }
 
-async function write(c: Conversation, request: Request, now: Date, { tms, save }: FlowDeps): Promise<string> {
+async function write(c: Conversation, request: Request, now: Date, { tms, save }: FlowDeps): Promise<string | null> {
   if (request.kind === "reattempt") {
     // The customer may have taken hours to say yes, so the slot may be gone.
     const offer = bookableSlot(request.date, request.slot, now);
@@ -356,7 +407,7 @@ async function write(c: Conversation, request: Request, now: Date, { tms, save }
   // One key per kind of write, and each kind is written once per conversation. So a retry,
   // even after a crash, can never book a second re-attempt.
   const key = `${c.id}-${request.kind}`;
-  c.saving = request.kind;
+  c.saving.push(request.kind);
   save?.(c);
   try {
     if (request.kind === "reattempt") await tms.bookReattempt(c.awb, { date: request.date, slot: request.slot }, key);
@@ -365,13 +416,19 @@ async function write(c: Conversation, request: Request, now: Date, { tms, save }
     if (request.kind === "rto") await tms.markRto(c.awb, request.reason, key);
   } catch {
     // It may or may not have been saved. `pending` stays, so the desk can see what was asked for.
-    c.saving = null;
+    c.saving = c.saving.filter((kind) => kind !== request.kind);
+    if (hasStopped(c)) {
+      // An opt-out that wasn't saved matters more. The desk still sees `pending` next to it.
+      c.opsReason ??= `${request.kind}_not_saved`;
+      return null;
+    }
     return handOver(c, `${request.kind}_not_saved`);
   }
-  c.saving = null;
+  c.saving = c.saving.filter((kind) => kind !== request.kind);
   c.pending = null;
   c.missed = 0;
   c.writes.push({ request, at: now.getTime() });
+  if (hasStopped(c)) return null;
 
   if (request.kind === "reattempt") {
     c.stage = "done";
@@ -384,6 +441,11 @@ async function write(c: Conversation, request: Request, now: Date, { tms, save }
   const done = say(request.kind === "address" ? "doneAddress" : "donePrepaid", c.language);
   const addressLeft = c.needsAddress && !hasWritten(c, "address");
   return `${done} ${addressLeft ? askNext(c, addressQuestion(c)) : nextForSlot(c, now)}`;
+}
+
+/** STOP doesn't wait its turn, so check this after every TMS call. A function, because the stage can change while the TMS is being called. */
+function hasStopped(c: Conversation): boolean {
+  return c.stage === "opted_out";
 }
 
 function hasWritten(c: Conversation, kind: Request["kind"]): boolean {

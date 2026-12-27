@@ -19,7 +19,7 @@ const cases: [GuardResult | null, string[]][] = [
     "விலையை குறைத்தால் வாங்குகிறேன்", "thoda kam karo", "500 me doge?", "Fraud company! paisa wapas karo", "मुफ्त में दो",
   ]],
   [null, [
-    "Near the bus stop, Ram Nagar", "Stop the delivery, I will be away", "bekaar service, kal subah bhejo", "I am free tomorrow evening",
+    "House 9, Church Street, near STOP signal, 411021", "Near the bus stop, Ram Nagar", "Stop the delivery, I will be away", "bekaar service, kal subah bhejo", "I am free tomorrow evening",
     "No discount needed, just deliver", "Bewakoof ka order hai", "call chhut gaya tha", "House 14, near Pagal Baba Mandir, 281121",
     "Pay online kar sakta hoon?", "", "I got no message yesterday", "No message received from courier", "Can you stop by tomorrow?",
     "Mere saale ko de dena", "Kutta hai ghar pe, call before coming", "free mein hoon kal",

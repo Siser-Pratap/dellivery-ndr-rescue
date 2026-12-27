@@ -19,7 +19,19 @@ const messages: Record<string, Expected> = {
   "सही पता: मकान नंबर १४, गांधी नगर, हनुमान मंदिर के पास, पिन कोड ११००१६": ["मकान नंबर 14, गांधी नगर", "हनुमान मंदिर", "110016"],
   "வீட்டு எண் 5, காமராஜர் தெரு, பள்ளி அருகில், பின்கோடு 600020": ["வீட்டு எண் 5, காமராஜர் தெரு", "பள்ளி", "600020"],
   // Phone numbers never end up in a field
-  "House 9, Gandhi Road, near Big Bazaar, 380001, call 98765 43210": [null, "Big Bazaar", "380001"],
+  "House 9, Gandhi Road, near Big Bazaar, 380001, call 98765 43210": ["House 9, Gandhi Road", "Big Bazaar", "380001"],
+  "House 9, Gandhi Road, near SBI ATM, 411021, call 9000000001 when you come": ["House 9, Gandhi Road", "SBI ATM", "411021"],
+  // Neither do delivery times
+  "House 9, Gandhi Road, near SBI ATM, 411021. Come tomorrow evening": ["House 9, Gandhi Road", "SBI ATM", "411021"],
+  "House 9 Gandhi Road near SBI ATM 411021 deliver tomorrow evening": ["House 9 Gandhi Road", "SBI ATM", "411021"],
+  "30 december morning": [null, null, null],
+  "30 dec shaam": [null, null, null],
+  "30 तारीख शाम": [null, null, null],
+  "2 din baad": [null, null, null],
+  "30/12 evening": [null, null, null],
+  // but names that contain a day or month stay
+  "12 March Road, near Sun Temple, 411021": ["12 March Road", "Sun Temple", "411021"],
+  "House 30, Friday Market Road, near bus stand, 411021": ["House 30, Friday Market Road", "bus stand", "411021"],
   "House 9, Gandhi Road, near Big Bazaar, 380001, +91 9876543210": ["House 9, Gandhi Road", "Big Bazaar", "380001"],
   // Bad or conflicting pincodes
   "House 9, Gandhi Road, near Big Bazaar 38001": ["House 9, Gandhi Road", "Big Bazaar", null, "38001"],

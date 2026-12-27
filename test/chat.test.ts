@@ -142,3 +142,69 @@ test("silent customers get one reminder, then go to the desk", async (t) => {
   }
   assert.deepEqual(states, [[1, "open"], [2, "open"], [2, "open"], [2, "ops"]]);
 });
+
+test("a slow TMS update doesn't hold up the page or a STOP", async (t) => {
+  const s = await setup(t);
+  s.desk.open(event("N1", "9000000001"));
+  const { token } = s.desk.link("N1")!;
+  await s.say(token, "Monday evening");
+  const { promise, resolve } = Promise.withResolvers<void>();
+  s.tms.bookReattempt = async () => void (await promise);
+  const slow = await s.say(token, "yes", "slow-message-id");
+  assert.equal((slow.body as unknown as { working: boolean }).working, true);
+  assert.equal(slow.body.messages.at(-1)!.text, "yes");
+  // The page may send the same message again.
+  await s.say(token, "yes", "slow-message-id");
+  assert.equal((await s.say(token, "STOP")).body.canWrite, false);
+  resolve();
+  await s.desk.act("N1", () => {});
+  assert.equal(s.desk.get("N1")!.log.filter(({ text }) => text === "yes").length, 1);
+  assert.equal(s.desk.get("N1")!.stage, "opted_out");
+});
+
+test("STOP gets through after too many messages", async (t) => {
+  const s = await setup(t);
+  s.desk.open(event("N1", "9000000001"));
+  const { token } = s.desk.link("N1")!;
+  for (let i = 0; i < 15; i++) await s.say(token, "hello");
+  assert.equal((await s.say(token, "hello")).status, 429);
+  assert.equal((await s.say(token, "STOP")).body.canWrite, false);
+});
+
+test("links end after 30 days, or once the TMS closes the NDR", async (t) => {
+  const s = await setup(t);
+  for (const id of ["N1", "N2", "N3"]) s.desk.invite(event(id, `900000000${id[1]}`));
+  const ended = async (id: string) => ((await s.call(s.desk.link(id)!.token, "")).body as unknown as { ended: boolean }).ended;
+  s.desk.openLink(s.desk.link("N2")!);
+
+  for (let i = 0; i < 3; i++) s.desk.syncOpen(new Set());
+  assert.equal(await ended("N1"), false);
+  // An NDR can be missing from one sweep by accident.
+  s.desk.syncOpen(new Set(["N3"]));
+  assert.equal(await ended("N1"), false);
+  s.desk.syncOpen(new Set(["N3"]));
+  assert.equal(await ended("N1"), true);
+  assert.deepEqual(s.desk.unopenedLinks().map(({ id }) => id), ["N3"]);
+  await s.call(s.desk.link("N1")!.token, "/open", {});
+  assert.equal(s.desk.get("N1"), undefined);
+  // An opened chat stays readable, but the agent stops asking and "yes" books nothing.
+  assert.equal(s.desk.get("N2")!.stage, "closed");
+  assert.equal(await ended("N2"), false);
+  await s.say(s.desk.link("N2")!.token, "yes");
+  assert.equal(s.tms.writes.length, 0);
+
+  s.clock.ahead = 31 * 86_400_000;
+  assert.equal(await ended("N3"), true);
+  assert.equal(await ended("N2"), true);
+  assert.equal((await s.say(s.desk.link("N2")!.token, "hello")).status, 409);
+});
+
+test("customers without a full phone number are not stopped together", async (t) => {
+  const s = await setup(t);
+  for (const [id, phone] of [["N1", ""], ["N2", ""], ["N3", "XXXXXX1234"], ["N4", "XXXXXX1234"]] as const) s.desk.open(event(id, phone));
+  s.desk.invite(event("N5", ""));
+  for (const id of ["N1", "N3"]) await s.say(s.desk.link(id)!.token, "STOP");
+  assert.deepEqual(["N1", "N2", "N3", "N4"].map((id) => s.desk.get(id)!.stage), ["opted_out", "open", "opted_out", "open"]);
+  assert.equal(s.desk.unopenedLinks().length, 1);
+  assert.equal(s.start().get("N2")!.stage, "open");
+});

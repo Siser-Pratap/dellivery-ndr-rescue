@@ -4,6 +4,7 @@
 // When a part is unclear it is left null, so the agent asks instead of guessing.
 
 import { END, START, words } from "../text.ts";
+import { isOnlyTime, withoutTimeAtEnd } from "../when.ts";
 
 export type AddressField = "line1" | "landmark" | "pincode";
 
@@ -79,6 +80,8 @@ const CHATTER = words(
     "galat|galti|haan|sahi\\s+hai|pata\\s+nahi|maaf|shukriya|dhanyavad|" +
     "गलत|ग़लत|माफ़|माफ|हाँ|हां|धन्यवाद|पता\\s+नहीं|मालूम\\s+नहीं|தவறு|மன்னிக்கவும்|நன்றி|ஆம்|தெரியாது",
 );
+// "Call 98765 43210 when you come". The phone number has already been taken out.
+const CALL_NOTE = /^(?:and\s+)?(?:(?:please|pls|plz)\s+)?call(?:\s+(?:me|on|at|this|number|once|first|before|when|after|if|you|come|coming|reach|arrive|delivery|delivering|here))*[\s:.-]*$/iu;
 const LEAD_IN = new RegExp(
   "^(?:(?:(?:my|the|full|new|correct|right|actual|mera|sahi|naya|pura|poora|मेरा|सही|नया|पूरा|சரியான|என்)\\s+)*" +
     `(?:address|pata|पता|முகவரி)${END}(?:\\s+(?:has\\s+|is\\s+)?changed(?:\\s+to)?|\\s+badal\\s+gaya(?:\\s+hai)?)?(?:\\s*(?:is|hai|है|[:=-])(?![\\p{L}\\p{M}]))*|(?:(?:please|pls|plz)\\s+)?(?:deliver|send)\\s+(?:it\\s+)?(?:to|at)${END}|(?:it\\s+is|it[’']?s|this\\s+is|yeh\\s+hai|यह\\s+है)${END})[\\s:,-]*`,
@@ -106,7 +109,9 @@ export function parseAddress(text: string, asked?: AddressField): AddressDraft {
 
   for (const raw of splitSegments(rest)) {
     if (CHATTER.test(raw) && !/\d/.test(raw)) continue;
-    const segment = tidy(raw.replace(LEAD_IN, ""));
+    // "Come tomorrow evening" and "30 december morning" say when, not where.
+    if (isOnlyTime(raw) || (CALL_NOTE.test(raw.trim()) && !/\d/.test(raw))) continue;
+    const segment = tidy(withoutTimeAtEnd(raw.replace(LEAD_IN, "")));
     if (!segment) continue;
 
     const found = splitLandmark(segment);

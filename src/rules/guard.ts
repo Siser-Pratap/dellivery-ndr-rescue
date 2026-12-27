@@ -54,7 +54,7 @@ function isStopAlone(text: string): boolean {
 
 // Uses of "stop" that are about something else.
 const OTHER_STOP = words(
-  "(?:bus|metro|auto|tram|last|next|non)[\\s-]stop|nonstop|stop\\s+(?:wasting|by|at|near|(?:sending\\s+)?(?:the\\s+|my\\s+|this\\s+)?(?:delivery|order|parcel|package|shipment|return))",
+  "(?:bus|metro|auto|tram|last|next|non)[\\s-]stop|nonstop|stop\\s+(?:sign(?:al)?s?|light|wasting|by|at|near|(?:sending\\s+)?(?:the\\s+|my\\s+|this\\s+)?(?:delivery|order|parcel|package|shipment|return))",
   "giu",
 );
 const MAYBE_OPT_OUT = words(

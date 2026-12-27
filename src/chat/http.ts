@@ -1,10 +1,19 @@
 import type { Desk } from "../conversation/desk.ts";
 import { openingLanguage } from "../conversation/language.ts";
 import type { ChatLink } from "../conversation/store.ts";
+import { guard } from "../rules/guard.ts";
 import { asset, HttpError, readJson, safely, sendAsset, sendJson, type Assets, type Handler } from "../http.ts";
 
 const MAX_MESSAGE_LENGTH = 1000;
 const MAX_MESSAGES_PER_MINUTE = 15;
+/** How long a request waits for the agent's answer. A slower one shows up when the page next refreshes. */
+const REPLY_WAIT_MS = 1500;
+
+interface Waiting {
+  id: string;
+  text: string;
+  at: number;
+}
 
 /**
  * The customer's chat page. The secret in the link stands in for a sign-in. It sits after
@@ -17,7 +26,8 @@ export function chatPage(desk: Desk): Handler {
     "/chat.js": asset(new URL("./page/chat.js", import.meta.url), "text/javascript"),
   };
   /** Messages being handled now, by conversation. */
-  const inProgress = new Map<string, number>();
+  const inProgress = new Map<string, Waiting[]>();
+  const show = (link: ChatLink) => view(desk, link, inProgress.get(link.id) ?? []);
 
   return safely(async (req, res) => {
     const path = new URL(req.url ?? "/", "http://chat").pathname;
@@ -27,13 +37,13 @@ export function chatPage(desk: Desk): Handler {
     const link = token && desk.linkFor(token);
     if (!link) throw new HttpError(404, "This link isn't valid.");
 
-    if (path === "/api/chat" && req.method === "GET") return sendJson(res, view(desk, link));
+    if (path === "/api/chat" && req.method === "GET") return sendJson(res, show(link));
     if (req.method !== "POST") throw new HttpError(404, "Not found.");
     const body = await readJson(req);
     // Opening is a separate POST, so an app that previews the link can't start the conversation.
     if (path === "/api/chat/open") {
       desk.openLink(link);
-      return sendJson(res, view(desk, link));
+      return sendJson(res, show(link));
     }
     if (path !== "/api/chat/messages") throw new HttpError(404, "Not found.");
 
@@ -43,32 +53,53 @@ export function chatPage(desk: Desk): Handler {
     }
     if (text.length > MAX_MESSAGE_LENGTH) throw new HttpError(413, "That message is too long.");
     const conversation = desk.get(link.id);
-    if (!conversation) throw new HttpError(409, "Open the conversation first.");
+    if (!conversation || desk.hasEnded(link)) throw new HttpError(409, "This conversation isn't open.");
 
-    const waiting = inProgress.get(link.id) ?? 0;
+    const waiting = inProgress.get(link.id) ?? [];
+    // The page tries again after a lost connection, perhaps while the first try is still going.
+    if (waiting.some(({ id }) => id === messageId)) return sendJson(res, show(link));
     const since = Date.now() - 60_000;
     const recent = conversation.log.filter(({ from, at }) => from === "customer" && at > since).length;
-    if (waiting + recent >= MAX_MESSAGES_PER_MINUTE) throw new HttpError(429, "Please wait a minute before sending more.");
-    inProgress.set(link.id, waiting + 1);
-    try {
-      await desk.receive(link.id, text.trim(), messageId);
-    } finally {
-      const left = inProgress.get(link.id)! - 1;
-      if (left) inProgress.set(link.id, left);
-      else inProgress.delete(link.id);
+    // STOP always gets through, however many messages came before it.
+    const isStop = conversation.stage !== "opted_out" && guard(text) === "opt_out";
+    if (!isStop && waiting.length + recent >= MAX_MESSAGES_PER_MINUTE) {
+      throw new HttpError(429, "Please wait a minute before sending more.");
     }
-    sendJson(res, view(desk, link));
+    inProgress.set(link.id, [...waiting, { id: messageId, text: text.trim(), at: Date.now() }]);
+    let answered = false;
+    const reply = desk.receive(link.id, text.trim(), messageId).finally(() => {
+      answered = true;
+      const left = inProgress.get(link.id)!.filter(({ id }) => id !== messageId);
+      if (left.length) inProgress.set(link.id, left);
+      else inProgress.delete(link.id);
+    });
+    const { promise: waited, resolve } = Promise.withResolvers<void>();
+    const timer = setTimeout(resolve, REPLY_WAIT_MS);
+    await Promise.race([reply, waited]).finally(() => clearTimeout(timer));
+    if (!answered) {
+      reply.catch((error) => console.error("Late reply failed:", error instanceof Error ? error.name : "unknown error"));
+    }
+    sendJson(res, show(link));
   });
 }
 
 /** Only what the customer may see: no desk names, reasons or stored details. */
-function view(desk: Desk, link: ChatLink) {
+function view(desk: Desk, link: ChatLink, waiting: Waiting[]) {
   const c = desk.get(link.id);
   const { brand, customer, address } = link.event;
+  const ended = desk.hasEnded(link);
+  const log = ended ? [] : (c?.log ?? []);
+  const logged = new Set(log.map(({ id }) => id));
   return {
     brand,
     language: c?.language ?? openingLanguage(customer.preferred_language, address.city),
-    canWrite: c ? c.stage !== "opted_out" : !desk.hasOptedOut(customer.phone),
-    messages: (c?.log ?? []).map(({ from, text, at, id }) => ({ from: from === "customer" ? "customer" : "us", text, at, id })),
+    ended,
+    canWrite: !ended && (c ? c.stage !== "opted_out" : !desk.hasOptedOut(customer.phone)),
+    /** The agent is still working on an answer. */
+    working: waiting.length > 0,
+    messages: [
+      ...log.map(({ from, text, at, id }) => ({ from: from === "customer" ? "customer" : "us", text, at, id })),
+      ...waiting.filter(({ id }) => !logged.has(id)).map(({ id, text, at }) => ({ from: "customer", text, at, id })),
+    ],
   };
 }

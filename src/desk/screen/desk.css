@@ -34,7 +34,8 @@ h2 { font-size: 18px; margin: 0; }
 #tiles dd { margin: 0; }
 #tiles .value { font-size: 24px; font-weight: 600; }
 #tiles .note { color: var(--quiet); font-size: 13px; }
-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 12px; padding: 0 20px 16px; }
+/* On a low screen the page scrolls, so the conversation keeps room for its messages and buttons. */
+main { flex: 1 0 540px; min-height: 0; display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 12px; padding: 0 20px 16px; }
 main > section { background: var(--card); border: 1px solid var(--line); border-radius: 8px; min-height: 0; display: flex; flex-direction: column; }
 .filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 12px 8px; }
 .filters button { padding: 4px 10px; font-size: 14px; }
@@ -66,14 +67,19 @@ main > section { background: var(--card); border: 1px solid var(--line); border-
 #composer { display: flex; gap: 8px; align-items: flex-end; }
 #text { flex: 1; resize: vertical; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+@media (max-height: 850px) and (min-width: 761px) {
+  #tiles div { padding: 6px 12px; }
+  #tiles .value { font-size: 18px; }
+  #tiles .note { font-size: 12px; }
+}
 @media (max-width: 1100px) { #tiles { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 760px) {
   body { height: auto; min-height: 100dvh; }
   header, main { padding-inline: 12px; }
   #tiles { grid-template-columns: repeat(2, 1fr); margin-inline: 12px; }
   .notice, .error { margin-inline: 12px; }
-  main { display: block; }
+  main { display: block; flex: none; }
   .reading #tiles, .reading .list, body:not(.reading) .thread { display: none; }
   .reading #back { display: block; }
-  .reading .thread { height: 80dvh; }
+  .reading .thread { height: max(80dvh, 760px); }
 }

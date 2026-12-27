@@ -16,7 +16,7 @@ const DESK_REASONS = {
   different_city: ["New city", "The new pincode is in a different area from the old address."],
   pincode_check_failed: ["Pincode not checked", "The TMS couldn't say whether we deliver to the new pincode."],
   pincode_not_accepted: ["Pincode problem", "The customer sent three pincodes we can't use."],
-  change_after_close: ["Wants a change", "The customer asked for something after the conversation was finished."],
+  wrote_after_close: ["Wrote again", "The customer wrote again after the conversation was finished."],
   address_changed_again: ["Address changed again", "The customer sent another address after confirming one."],
   taken_over: ["Taken over", "The desk stepped in."],
   reattempt_not_saved: ["Re-attempt not saved", `The TMS didn't confirm the re-attempt. ${CHECK_TMS}`],
@@ -179,7 +179,7 @@ function stateText(c) {
   else if (c.stage === "open") parts.push("The agent is waiting for the customer.");
   else if (c.outcome) parts.push(`${c.outcome.kind === "reattempt" ? "Re-attempt booked" : "Being returned"} by the ${c.outcome.by}.`);
   else parts.push("Closed with no change.");
-  if (c.saving) parts.push("Saving to the TMS now.");
+  if (c.saving.length) parts.push("Saving to the TMS now.");
   if (c.writes.length) parts.push(`Saved by the agent: ${c.writes.map(({ request }) => describe(request)).join("; ")}.`);
   if (c.pending) parts.push(`${c.opsReason?.endsWith("_not_saved") ? "Not confirmed as saved" : "Not confirmed by the customer"}: ${describe(c.pending)}.`);
   return parts.join(" ");
@@ -195,10 +195,20 @@ function actionButton(label, path, body, { primary = false, ask } = {}) {
   return button;
 }
 
-// Keeps the newest message in view, also when the space for messages changes size.
+// Keeps the newest message in view, unless the reader has scrolled up.
 let following = true;
-const toEnd = () => following && ($("log").scrollTop = $("log").scrollHeight);
-$("log").onscroll = ({ target }) => (following = target.scrollHeight - target.scrollTop - target.clientHeight < 60);
+let size = "";
+const sizeOf = (log) => `${log.scrollHeight} ${log.clientHeight}`;
+function toEnd() {
+  const log = $("log");
+  if (following) log.scrollTop = log.scrollHeight;
+  size = sizeOf(log);
+}
+$("log").onscroll = ({ target }) => {
+  // New messages or a change of layout also move the list. Only the reader's own scrolling counts.
+  if (sizeOf(target) !== size) return toEnd();
+  following = target.scrollHeight - target.scrollTop - target.clientHeight < 60;
+};
 new ResizeObserver(toEnd).observe($("log"));
 
 let shownDetail = "";

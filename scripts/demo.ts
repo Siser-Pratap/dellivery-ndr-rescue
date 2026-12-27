@@ -84,6 +84,7 @@ for (const [index, story] of STORIES.entries()) {
   }
 }
 ago = 0;
+setInterval(() => void desk.checkAllSilence(), 60_000);
 
 const port = Number(process.env.PORT || 3000);
 const password = process.env.DESK_PASSWORD || null;

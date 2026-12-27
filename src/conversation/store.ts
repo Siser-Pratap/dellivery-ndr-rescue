@@ -12,6 +12,9 @@ export interface ChatLink {
   token: string;
   event: NdrEvent;
   copied: { by: string; at: number } | null;
+  createdAt: number;
+  /** The TMS no longer lists the NDR as open. */
+  closed: boolean;
 }
 
 /**

@@ -74,6 +74,7 @@ Every open NDR gets a private link such as `https://your-server/chat#secret`. Th
 
 - The conversation starts when the customer opens the link, so the reminder and response times count from then.
 - Anyone with the link can read and write in that chat, so send it only to the customer.
+- A link stops working after 30 days, or if it hasn't been opened when the TMS closes the NDR.
 - After STOP, all of that customer's conversations end and their unopened links stop working. The TMS is told only about the shipment they replied to.
 
 ## Ops desk screen

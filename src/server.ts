@@ -42,7 +42,7 @@ if (apiKey) {
   const poller = new NdrPoller(tms, (event) => {
     desk.invite(event);
     status.eventsSeen++;
-  });
+  }, (open) => desk.syncOpen(open));
   for (;;) {
     try {
       const found = await poller.sweep();

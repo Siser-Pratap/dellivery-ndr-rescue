@@ -6,19 +6,19 @@ const token = location.hash.slice(1);
 const WORDS = {
   en: {
     title: "Your {brand} order", write: "Write a message", send: "Send", sending: "Sending…", retry: "Not sent. Try again",
-    offline: "No connection. Trying again.", slow: "Please wait a minute before sending more.", stopped: "You won't get any more messages here.",
+    offline: "No connection. Trying again.", slow: "Please wait a minute before sending more.", stopped: "You won't get any more messages here.", ended: "This chat has ended.",
   },
   hi: {
     title: "आपका {brand} ऑर्डर", write: "मैसेज लिखें", send: "भेजें", sending: "भेजा जा रहा है…", retry: "नहीं भेजा गया। दोबारा भेजें",
-    offline: "इंटरनेट नहीं है। फिर कोशिश हो रही है।", slow: "कृपया एक मिनट रुककर भेजें।", stopped: "अब आपको यहाँ कोई मैसेज नहीं आएगा।",
+    offline: "इंटरनेट नहीं है। फिर कोशिश हो रही है।", slow: "कृपया एक मिनट रुककर भेजें।", stopped: "अब आपको यहाँ कोई मैसेज नहीं आएगा।", ended: "यह चैट समाप्त हो गई है।",
   },
   hinglish: {
     title: "Aapka {brand} order", write: "Message likhein", send: "Bhejein", sending: "Bheja ja raha hai…", retry: "Nahi bheja gaya. Dobara bhejein",
-    offline: "Internet nahi hai. Phir koshish ho rahi hai.", slow: "Please ek minute rukkar bhejein.", stopped: "Ab aapko yahan koi message nahi aayega.",
+    offline: "Internet nahi hai. Phir koshish ho rahi hai.", slow: "Please ek minute rukkar bhejein.", stopped: "Ab aapko yahan koi message nahi aayega.", ended: "Yeh chat khatam ho gayi hai.",
   },
   ta: {
     title: "உங்கள் {brand} ஆர்டர்", write: "செய்தியை எழுதுங்கள்", send: "அனுப்பு", sending: "அனுப்பப்படுகிறது…", retry: "அனுப்பப்படவில்லை. மீண்டும் அனுப்பு",
-    offline: "இணைப்பு இல்லை. மீண்டும் முயற்சிக்கிறோம்.", slow: "ஒரு நிமிடம் கழித்து அனுப்புங்கள்.", stopped: "இனி இங்கே உங்களுக்குச் செய்திகள் வராது.",
+    offline: "இணைப்பு இல்லை. மீண்டும் முயற்சிக்கிறோம்.", slow: "ஒரு நிமிடம் கழித்து அனுப்புங்கள்.", stopped: "இனி இங்கே உங்களுக்குச் செய்திகள் வராது.", ended: "இந்த உரையாடல் முடிந்தது.",
   },
 };
 
@@ -52,10 +52,20 @@ function bubble(className, text, note) {
   return item;
 }
 
-// Keeps the newest message in view, also when the space for messages changes size.
+// Keeps the newest message in view, unless the reader has scrolled up.
 let following = true;
-const toEnd = () => following && ($("log").scrollTop = $("log").scrollHeight);
-$("log").onscroll = ({ target }) => (following = target.scrollHeight - target.scrollTop - target.clientHeight < 60);
+let size = "";
+const sizeOf = (log) => `${log.scrollHeight} ${log.clientHeight}`;
+function toEnd() {
+  const log = $("log");
+  if (following) log.scrollTop = log.scrollHeight;
+  size = sizeOf(log);
+}
+$("log").onscroll = ({ target }) => {
+  // New messages or a change of layout also move the list. Only the reader's own scrolling counts.
+  if (sizeOf(target) !== size) return toEnd();
+  following = target.scrollHeight - target.scrollTop - target.clientHeight < 60;
+};
 new ResizeObserver(toEnd).observe($("log"));
 
 let shown = "";
@@ -73,7 +83,7 @@ function show() {
   $("text").setAttribute("aria-label", words.write);
   $("send").textContent = words.send;
   $("composer").hidden = !chat.canWrite;
-  $("status").textContent = chat.canWrite ? (words[status] ?? "") : words.stopped;
+  $("status").textContent = chat.canWrite ? (words[status] ?? "") : chat.ended ? words.ended : words.stopped;
 
   const key = JSON.stringify([chat, outbox]);
   if (key === shown) return;
@@ -81,6 +91,7 @@ function show() {
   const log = $("log");
   const items = chat.messages.map(({ from, text, at }) => bubble(from, text, time.format(at)));
   for (const { text, failed } of outbox) items.push(bubble("customer waiting", text, failed ? "" : words.sending));
+  if (chat.working && !outbox.length) items.push(bubble("us waiting", "…"));
   if (outbox.some(({ failed }) => failed)) {
     const button = Object.assign(document.createElement("button"), { type: "button", textContent: words.retry });
     button.onclick = () => {
@@ -99,7 +110,7 @@ function show() {
 
 function update(next) {
   // Replies can arrive out of order. The conversation only ever grows, so keep the longest.
-  if (chat && next.messages.length < chat.messages.length) return;
+  if (chat && !next.ended && next.messages.length < chat.messages.length) return;
   chat = next;
   const arrived = new Set(chat.messages.map(({ id }) => id));
   outbox = outbox.filter(({ id }) => !arrived.has(id));

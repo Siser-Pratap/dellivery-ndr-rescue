@@ -1,12 +1,5 @@
-import { istDate } from "../rules/reattempt-date.ts";
-import type { Slot } from "../tms/types.ts";
 import { words } from "../text.ts";
-
-export interface When {
-  /** YYYY-MM-DD in IST, not yet checked against the TMS window. */
-  date?: string;
-  slot?: Slot;
-}
+import { readWhen, withoutTimes, type When, type WhenRequest } from "../when.ts";
 
 /** What a message asks for. Several can be set; the flow decides what to do about it. */
 export interface Intent {
@@ -14,36 +7,12 @@ export interface Intent {
   prepaid: boolean;
   rto: boolean;
   notOrdered: boolean;
+  /** Says the address is wrong or has changed, perhaps without giving the new one. */
+  newAddress: boolean;
   when: When;
+  ruledOut: WhenRequest["ruledOut"];
+  flexible: boolean;
 }
-
-const RELATIVE_DAYS: [number, RegExp][] = [
-  [2, words("day\\s+after(?:\\s+tomorrow|\\s+tmrw)?|parson?|परसों|நாளை\\s*மறுநாள்|நாளன்னைக்கு", "giu")],
-  [1, words("tomorrow|tmrw|tomm?orow|kal|कल|நாளை(?:க்கு)?", "giu")],
-  [0, words("today|tonight|aaj|आज|இன்று|இன்னைக்கு", "giu")],
-];
-const IN_DAYS = words("(?:in|after)\\s+(\\d)\\s+days?|(\\d)\\s+din\\s+(?:baad|mein|me)|(\\d)\\s+दिन\\s+(?:बाद|में)|(\\d)\\s+நாட்கள்\\s+கழித்து");
-const NEXT_WEEK = words("next\\s+week|agle\\s+ha?fte|अगले\\s+हफ़?्ते|அடுத்த\\s+வாரம்");
-const CLOCK = words("(\\d{1,2})(?:[:.]\\d{2})?\\s*([ap])\\.?m", "iu");
-const WEEKDAYS = [
-  "sunday|sun|itwar|ravivar|रविवार|इतवार|ஞாயிறு|ஞாயிற்றுக்கிழமை",
-  "monday|mon|somwar|somvar|सोमवार|திங்கள்|திங்கட்கிழமை",
-  "tuesday|tues?|mangalwar|mangalvar|मंगलवार|செவ்வாய்|செவ்வாய்க்கிழமை",
-  "wednesday|wed|budhwar|budhvar|बुधवार|புதன்|புதன்கிழமை",
-  "thursday|thurs?|guruwar|guruvar|गुरुवार|வியாழன்|வியாழக்கிழமை",
-  "friday|fri|shukrawar|shukravar|शुक्रवार|வெள்ளி|வெள்ளிக்கிழமை",
-  "saturday|sat|shaniwar|shanivar|शनिवार|சனி|சனிக்கிழமை",
-].map((names) => words(names));
-const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
-const CALENDAR_DATE = words("(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:of\\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*");
-// "Kal" also means yesterday: "kal ghar pe nahi tha" is not a request for tomorrow.
-const PAST_KAL = /(?<![\p{L}\p{M}])(?:kal|कल)(?![\p{L}\p{M}])(?=[^,.;।!?]*(?<![\p{L}\p{M}])(?:tha|thi|the|gaya|gayi|था|थी|थे|गया|गयी|गई)(?![\p{L}\p{M}]))/giu;
-
-const SLOTS: [Slot, RegExp][] = [
-  ["morning", /(?<![\p{L}\p{M}])(?:(?<!good\s)morning|subah|savere|सुबह|सवेरे|காலை(?:யில்)?)(?![\p{L}\p{M}])/iu],
-  ["afternoon", /(?<![\p{L}\p{M}])(?:(?<!good\s)afternoon|noon|dopah[ae]r|दोपहर|மதியம்|மதியத்தில்|பிற்பகல்)(?![\p{L}\p{M}])/iu],
-  ["evening", /(?<![\p{L}\p{M}])(?:(?<!good\s)evening|shaam|sham|शाम|மாலை(?:யில்)?|சாயங்காலம்)(?![\p{L}\p{M}])/iu],
-];
 
 const PREPAID = words(
   "(?<!order\\s)(?<!ordered\\s)online|upi|prepaid|g\\s?pay|google\\s+pay|phone\\s?pe|paytm|payment\\s+link|ऑनलाइन|यूपीआई|ஆன்லைன்|ஆன்லைனில்|யுபிஐ",
@@ -64,61 +33,33 @@ const REATTEMPT = words(
     "दोबारा|फिर\\s+से|भेज\\s*(?:ो|िए|दो|दीजिए)|आ\\s+जा(?:ओ|इए|ना)|हाँ\\s+चाहिए|டெலிவரி|அனுப்புங்கள்|வாருங்கள்|ஆம்\\s+வேண்டும்|மீண்டும்",
 );
 
+const NEW_ADDRESS = words(
+  "(?:address|location)\\s+(?:\\p{L}+\\s+){0,2}(?:wrong|incorrect|changed|different|galat|badal\\p{L}*|alag|change)|" +
+    "(?:wrong|incorrect|new|different|another|naya|galat|dusr[ae]|change\\s+(?:the|my)|update\\s+(?:the|my))\\s+(?:address|location|pata)|pata\\s+(?:galat|badal\\p{L}*)|" +
+    "(?:moved|shifted)\\s+(?:to|house|home)|deliver\\s+(?:it\\s+)?(?:to|at)\\s+(?:my\\s+|the\\s+)?(?:office|another|different|new)|ghar\\s+(?:badal|shift)\\p{L}*|" +
+    "पता\\s+(?:गलत|ग़लत|बदल[\\p{L}\\p{M}]*)|(?:नया|गलत|दूसरा)\\s+पता|एड्रेस\\s+(?:गलत|बदल[\\p{L}\\p{M}]*)|முகவரி\\s+(?:தவறு|தவறான[\\p{L}\\p{M}]*|மாற்ற[\\p{L}\\p{M}]*|மாறி[\\p{L}\\p{M}]*)|(?:புதிய|தவறான)\\s+முகவரி",
+);
+const ADDRESS_FINE = words("(?:not|isn't|nahi|नहीं)\\s+(?:wrong|incorrect|changed|galat|गलत)|(?:galat|गलत)\\s+(?:nahi|नहीं)");
+
 export function readIntent(message: string, now: Date): Intent {
   const text = message.normalize("NFC").replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
   const notOrdered = NOT_ORDERED.test(text);
+  const { wanted, ruledOut, flexible } = readWhen(text, now);
   return {
     // Without the return phrases, because "send it back" is not "send it".
     reattempt: REATTEMPT.test(text.replace(new RegExp(RTO, "giu"), " ")),
     prepaid: PREPAID.test(text),
     rto: notOrdered || RTO.test(text.replace(KEEP_ORDER, " ")) || RETURN_ONLY.test(text),
     notOrdered,
-    when: readWhen(text, now),
-  };
-}
-
-function readWhen(message: string, now: Date): When {
-  const dates = new Set<string>();
-  let text = message.replace(PAST_KAL, " ");
-  for (const [days, pattern] of RELATIVE_DAYS) {
-    // Removed once found, so "day after tomorrow" does not also count as "tomorrow".
-    const rest = text.replace(pattern, " ");
-    if (rest !== text) dates.add(istDate(now, days));
-    text = rest;
-  }
-  const today = istDate(now);
-  const weekday = new Date(today).getUTCDay();
-  WEEKDAYS.forEach((pattern, day) => {
-    if (pattern.test(text)) dates.add(istDate(now, (day - weekday + 7) % 7));
-  });
-  const inDays = IN_DAYS.exec(text)?.slice(1).find(Boolean);
-  if (inDays) dates.add(istDate(now, Number(inDays)));
-  if (NEXT_WEEK.test(text)) dates.add(istDate(now, 7));
-  const calendar = CALENDAR_DATE.exec(text);
-  if (calendar) {
-    const month = MONTHS.indexOf(calendar[2]!.toLowerCase());
-    const year = Number(today.slice(0, 4));
-    // In December, "2 January" is next year.
-    const date = [year, year + 1].map((y) => new Date(Date.UTC(y, month, Number(calendar[1])))).find((d) => {
-      return d.getUTCMonth() === month && d.toISOString().slice(0, 10) >= today;
-    });
-    if (date) dates.add(date.toISOString().slice(0, 10));
-  }
-  const slots = SLOTS.filter(([, pattern]) => pattern.test(message)).map(([slot]) => slot);
-  const clock = CLOCK.exec(message);
-  if (clock && slots.length === 0) {
-    const hour = (Number(clock[1]) % 12) + (clock[2]!.toLowerCase() === "p" ? 12 : 0);
-    slots.push(hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening");
-  }
-  // Two different days or slots: leave it out, so the agent asks.
-  return {
-    ...(dates.size === 1 ? { date: [...dates][0]! } : {}),
-    ...(slots.length === 1 ? { slot: slots[0]! } : {}),
+    newAddress: NEW_ADDRESS.test(text) && !ADDRESS_FINE.test(text),
+    when: wanted,
+    ruledOut,
+    flexible,
   };
 }
 
 const NO = words("no|nope|nah|not|don'?t|wrong|incorrect|nahi|nahin|galat|mat|नहीं|गलत|ग़लत|मत|இல்லை|தவறு|வேண்டாம்");
-const YES = "yes|yep|yeah|yup|y|correct|right|ok|okay|k|sure|confirm(?:ed)?|perfect|done|haan|han|haa|ha|ji|sahi|theek|thik|bilkul|हाँ|हां|हा|जी|सही|ठीक|बिल्कुल|ओके|ஆம்|ஆமாம்|சரி|ஓகே";
+const YES = "ye+s+|yep|yeah|ya|yup|y|correct|right|ok|okay|k|sure|confirm(?:ed)?|perfect|done|haan|han|haa|ha|ji|sahi|theek|thik|bilkul|हाँ|हां|हा|जी|सही|ठीक|बिल्कुल|ओके|ஆம்|ஆமா|ஆமாம்|சரி|ஓகே|aama|aamam|seri";
 const YES_WORD = words(YES);
 const YES_ONLY = new RegExp(
   `^(?:(?:${YES}|please|pls|thanks|thank|you|it|is|that|that's|thats|fine|good|go|ahead|all|sir|madam|bhai|bhaiya|hai|he|h|kar|karo|do|है|कर|दो|करो|दीजिए|धन्यवाद|நன்றி)\\s*)+$`,
@@ -137,4 +78,29 @@ export function readAnswer(message: string): "yes" | "no" | null {
     .normalize("NFC").replace(/[‘’]/g, "'").replace(/👍/gu, " yes ").replace(/[^\p{L}\p{M}\p{N}'\s]/gu, " ").replace(/\s+/g, " ").trim();
   if (NO.test(text)) return "no";
   return YES_WORD.test(text) && YES_ONLY.test(text) ? "yes" : null;
+}
+
+// "Deliver it" only repeats what a re-attempt already means.
+const DELIVER_IT = words(
+  "deliver(?:y)?|send|come|on|at|in|the|by|(?:bhej|aa|kar)\\s+(?:do|dena|dijiye|jao|jaana|jaiye)|bhejo|aao|aana|ko|mein|me|भेज\\s+(?:दो|दीजिए)|आ\\s+जाओ|को|में|வாருங்கள்|அனுப்புங்கள்",
+  "giu",
+);
+
+/** A yes to a re-attempt that also repeats it: "yes, please deliver tomorrow evening". */
+export function confirmsReattempt(message: string, offered: { date: string; slot: string }, { when, rto, prepaid, newAddress, ruledOut }: Intent): boolean {
+  if (rto || prepaid || newAddress || ruledOut.dates.length || ruledOut.slots.length) return false;
+  if ((when.date && when.date !== offered.date) || (when.slot && when.slot !== offered.slot)) return false;
+  return readAnswer(withoutTimes(message).replace(DELIVER_IT, " ")) === "yes";
+}
+
+const COURTESY = words(
+  "thanks|thank\\s+you|thank\\s?u|thx|tysm|ty|great|good|nice|super|cool|fine|welcome|bye|so\\s+much|very\\s+much|a\\s+lot|no\\s+(?:problem|thanks|issues?)|sir|madam|bhai|bhaiya|ji|bahut|" +
+    "shukriya|dhanyava?a?d|dhanyawad|accha|achha|धन्यवाद|शुक्रिया|बहुत|अच्छा|நன்றி|மிக்க|நல்லது|nandri",
+  "giu",
+);
+
+/** Thanks, "ok" or an emoji: nothing that needs a reply. */
+export function isCourtesy(message: string): boolean {
+  const rest = message.normalize("NFC").replace(COURTESY, " ").replace(/[^\p{L}\p{M}\p{N}']/gu, " ").trim();
+  return (!rest && !/^[\s?]*\?[\s?]*$/.test(message)) || readAnswer(rest) === "yes";
 }
