@@ -13,4 +13,5 @@
 - [ ] What happens when a customer changes their slot after confirming
 - [ ] Which field holds the events in an NDR page (the docs only name `next_page`)
 - [ ] What the pincode endpoint returns for a pincode Dellivery serves, and for one it doesn't
+- [ ] Whether an opt-out on one shipment covers the customer's other shipments in the TMS
 - [ ] When each slot ends, so the agent doesn't offer one that has passed (assumed: noon, 5 pm and 9 pm)

@@ -1,0 +1,31 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f5f6f8, #14161a);
+  --card: light-dark(#fff, #1d2026);
+  --line: light-dark(#dcdfe5, #353a43);
+  --text: light-dark(#1b1e24, #eceef2);
+  --quiet: light-dark(#5b6270, #a3abb9);
+  --accent: light-dark(#1f5fbf, #8ab6ff);
+  --on-accent: light-dark(#fff, #10203a);
+  --bad: light-dark(#a8231a, #ff9c92);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0 auto; max-width: 640px; height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, sans-serif; }
+header { padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--line); }
+h1 { font-size: 18px; margin: 0; }
+header p { margin: 0; color: var(--quiet); font-size: 14px; }
+#log { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+#log li { max-width: 85%; padding: 9px 13px; border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#log .us { align-self: flex-start; background: var(--card); border: 1px solid var(--line); }
+#log .customer { align-self: flex-end; background: var(--accent); color: var(--on-accent); }
+#log small { display: block; font-size: 12px; opacity: .85; }
+#log .waiting { opacity: .7; }
+#log .retry { align-self: flex-end; background: none; padding: 0; }
+.retry button { background: none; border: 0; padding: 4px; color: var(--bad); text-decoration: underline; }
+#status { margin: 0; padding: 0 16px; color: var(--quiet); font-size: 14px; min-height: 22px; }
+#composer { display: flex; gap: 8px; align-items: flex-end; padding: 8px 12px max(12px, env(safe-area-inset-bottom)); }
+textarea, button { font: inherit; }
+#text { flex: 1; resize: none; field-sizing: content; max-height: 130px; padding: 10px 14px; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 20px; }
+#send { padding: 10px 18px; border: 0; border-radius: 20px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

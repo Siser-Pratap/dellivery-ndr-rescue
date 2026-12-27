@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NDR desk</title>
+<link rel="stylesheet" href="/desk.css">
+<script type="module" src="/desk.js"></script>
+</head>
+<body>
+<header>
+  <h1>NDR desk</h1>
+  <span id="me"></span>
+</header>
+<p id="notice" class="notice" hidden></p>
+<p id="error" class="error" role="alert" hidden></p>
+<dl id="tiles"></dl>
+<main>
+  <section class="list" aria-label="Conversations">
+    <div id="filters" class="filters" role="group" aria-label="Show">
+      <button type="button" data-filter="unopened">Not started</button>
+      <button type="button" data-filter="desk">Needs desk</button>
+      <button type="button" data-filter="open">With agent</button>
+      <button type="button" data-filter="finished">Finished</button>
+      <button type="button" data-filter="all">All</button>
+    </div>
+    <input id="search" type="search" placeholder="Find an AWB or NDR number" aria-label="Find an AWB or NDR number">
+    <ul id="items"></ul>
+    <p id="more" class="quiet"></p>
+  </section>
+  <section class="thread" aria-label="Conversation">
+    <p id="empty" class="quiet">Pick a conversation to read it.</p>
+    <div id="open" hidden>
+      <button type="button" id="back">Back to list</button>
+      <h2 id="name"></h2>
+      <p id="facts" class="quiet"></p>
+      <p id="state" class="state"></p>
+      <ol id="log" tabindex="0" aria-label="Messages"></ol>
+      <form id="composer">
+        <textarea id="text" rows="2" maxlength="2000" aria-label="Message to the customer" placeholder="Message to the customer"></textarea>
+        <button class="primary">Send</button>
+      </form>
+      <div id="actions" class="actions"></div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

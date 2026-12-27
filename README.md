@@ -13,15 +13,18 @@ Working:
 - Local rules for STOP, abuse and discount demands, with fixed replies in all four languages
 - Conversation flow in four languages: confirms before every write, sends one reminder, then hands over to the ops desk
 - Re-attempt date check that never books a Sunday
+- Conversations saved in a SQLite file. If the server stops in the middle of a TMS write, the desk is asked to check it.
+- Customer chat page in four languages, opened from a private link
+- Ops desk screen: read every conversation, take over, reply, hand back or finish, with counts and cost
 
 Not built yet:
 
 - [ ] TMS probe (see the [discovery note](docs/discovery-note.md))
-- [ ] Persistent storage for events and conversations (both are in memory only)
-- [ ] A chat channel, and starting conversations from the poller
+- [ ] Sending the chat links by SMS or WhatsApp. For now the desk copies and sends them.
+- [ ] Telling a customer about a new message after they close the chat page. This includes the reminder.
+- [ ] Delivery status from the TMS, so the screen can show actual deliveries
 - [ ] Pincode serviceability checks with the TMS
 - [ ] A native speaker's check of the Hindi, Hinglish and Tamil messages
-- [ ] Ops console: takeover, rescues and cost per rescue
 - [ ] Deployment
 
 ## Run it
@@ -40,7 +43,30 @@ To chat with the agent in the terminal against a stand-in TMS, give a failure re
 npm run chat -- ADDRESS_ISSUE Pune
 ```
 
+To try the desk screen and the customer chat with made-up customers, run this and open http://localhost:3000. Then open a chat link from **Not started** in another window to be the customer:
+
+```bash
+npm run demo
+```
+
 `npm run eval` scores the agent on the 300 sample conversations. `npm test` runs the tests and `npm run typecheck` checks types. Pilot pack files go in `data/`, which git ignores.
+
+## Customer chat
+
+Every open NDR gets a private link such as `https://your-server/chat#secret`. The desk copies it from **Not started** and sends it to the customer.
+
+- The conversation starts when the customer opens the link, so the reminder and response times count from then.
+- Anyone with the link can read and write in that chat, so send it only to the customer.
+- After STOP, all of that customer's conversations end and their unopened links stop working. The TMS is told only about the shipment they replied to.
+
+## Ops desk screen
+
+Set `DESK_PASSWORD` in `.env` and open the server's address. Each person signs in with their own name and the shared password. Use HTTPS anywhere but your own computer, as the browser sends the password with every request.
+
+- **Finish** only records what the desk already did in the TMS. It writes nothing there itself.
+- **Re-attempts booked** is not a count of deliveries. The screen shows deliveries as not known until the TMS status is connected.
+- **Cost per booked re-attempt** is every message sent, including in failed conversations, times `MESSAGE_COST_INR`. It leaves out staff time and hosting.
+- Run one server per database file. The file holds customer names, phone numbers and addresses.
 
 ## Rules the agent must follow
 
