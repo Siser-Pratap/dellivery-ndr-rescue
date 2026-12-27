@@ -27,6 +27,7 @@ const DESK_REASONS = {
 };
 
 let me = "";
+let guest = false;
 let filter = "desk";
 let selected = null;
 let current = null;
@@ -47,6 +48,8 @@ async function api(path, body, resource = "conversations") {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+  // Signed out, or the server restarted.
+  if (response.status === 401) location.href = "/";
   const data = await response.json();
   if (!response.ok) throw new Error(data.error);
   return data;
@@ -242,7 +245,9 @@ function showDetail(c) {
   const mine = c.stage === "ops" && c.takenBy === me;
   $("composer").hidden = !mine;
   const actions = [];
-  if (mine) {
+  if (guest) {
+    actions.push(el("span", "quiet", "Guests can read chats and open chat links. Only the desk can reply or finish them."));
+  } else if (mine) {
     const unsaved = c.opsReason?.endsWith("_not_saved");
     if (!unsaved && !c.outcome) actions.push(actionButton("Hand back to agent", "hand-back", {}));
     actions.push(
@@ -307,6 +312,8 @@ async function refresh() {
     // A newer refresh or an action in progress will bring fresher data.
     if (turn !== latest || busy) return;
     me = overview.me;
+    guest = overview.guest;
+    $("sign-out").hidden = me === "Demo desk";
     $("me").textContent = `Signed in as ${me}`;
     $("notice").hidden = !overview.notice;
     $("notice").textContent = overview.notice ?? "";
@@ -346,6 +353,15 @@ $("composer").onsubmit = async (event) => {
 };
 $("text").onkeydown = (event) => {
   if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) $("composer").requestSubmit();
+};
+
+$("sign-out").onclick = async () => {
+  try {
+    await api("/end", {}, "session");
+    location.href = "/";
+  } catch (error) {
+    showError(error);
+  }
 };
 
 showFilter();

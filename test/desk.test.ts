@@ -170,20 +170,32 @@ test("the desk screen needs the password and accepts only its own requests", asy
   await new Promise((resolve) => server.once("listening", resolve));
   t.after(() => server.close());
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const sign = (name: string, word = password) => ({ Authorization: `Basic ${Buffer.from(`${name}:${word}`).toString("base64")}` });
+  const json = { "Content-Type": "application/json" };
+  const signIn = (name: string, word = password) =>
+    fetch(`${base}/api/session`, { method: "POST", headers: json, body: JSON.stringify({ name, password: word }) });
+  const cookies = new Map<string, string>();
+  for (const name of ["Asha", "आशा", "Ravi"]) cookies.set(name, (await signIn(name)).headers.get("set-cookie")!.split(";")[0]!);
+  const sign = (name: string) => ({ Cookie: cookies.get(name)! });
   const post = (action: string, body: string, headers: Record<string, string>) =>
     fetch(`${base}/api/conversations/N1/${action}`, { method: "POST", body, headers });
-  const json = { "Content-Type": "application/json" };
 
-  for (const path of ["/", "/desk.js", "/api/conversations", "/api/conversations/N1", "/nothing"]) {
-    assert.equal((await fetch(base + path)).status, 401, path);
-    assert.equal((await fetch(base + path, { headers: sign("Asha", "wrong") })).status, 401, path);
-    assert.equal((await fetch(base + path, { headers: sign(" ") })).status, 401, path);
+  assert.equal((await signIn("Asha", "wrong")).status, 401);
+  assert.equal((await signIn(" ")).status, 400);
+  // No guest password is set, so an empty one gets nobody in.
+  assert.equal((await signIn("Asha", "")).status, 401);
+  const forged = sign("Asha").Cookie.replace(/=[^.]+/, `=${Buffer.from('{"name":"Asha","guest":false,"until":9e15}').toString("base64url")}`);
+  for (const headers of [{}, { Cookie: forged }, { Cookie: "ndr_session=a.b" }] as Record<string, string>[]) {
+    for (const path of ["/api/conversations", "/api/conversations/N1", "/api/links/N1/copied"]) {
+      assert.equal((await fetch(base + path, { headers })).status, 401, path);
+    }
+    const page = await fetch(`${base}/desk`, { headers, redirect: "manual" });
+    assert.deepEqual([page.status, page.headers.get("location")], [303, "/"]);
   }
+  assert.equal((await fetch(base)).status, 200);
   assert.equal((await post("take-over", "{}", json)).status, 401);
   assert.equal(desk.get("N1")!.takenBy, null);
 
-  assert.equal((await fetch(base, { headers: sign("आशा") })).status, 200);
+  assert.equal((await fetch(`${base}/desk`, { headers: sign("आशा") })).status, 200);
   assert.equal((await post("take-over", "{}", { ...sign("आशा"), "Content-Type": "text/plain" })).status, 415);
   assert.equal((await post("take-over", "{}", { ...sign("आशा"), ...json })).status, 200);
   assert.equal(desk.get("N1")!.takenBy, "आशा");
@@ -216,4 +228,39 @@ test("a booking that may not be saved stays with the desk after STOP", async (t)
   await desk.act("N1", checkedInTms);
   assert.equal(needsDesk(c), false);
   await assert.rejects(desk.act("N1", checkedInTms), /nothing left/);
+});
+
+test("guests can look around but not act, and signing out ends the session", async (t) => {
+  const desk = setup(t).start();
+  desk.open(testEvent("N1", NR));
+  const password = "a-long-test-password";
+  assert.throws(() => deskScreen({ desk, password, guestPassword: password, messageCost: null, notice: null }), /must differ/);
+  const screen = deskScreen({ desk, password, guestPassword: "look-around", messageCost: null, notice: null });
+  const server = createServer((req, res) => void screen(req, res)).listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+    fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+  const read = async (path: string, headers: Record<string, string> = {}) => (await (await fetch(base + path, { headers })).json()) as Record<string, any>;
+
+  const home = await read("/api/session");
+  assert.deepEqual(home, { user: null, needsPassword: true, guestPassword: "look-around" });
+  assert.doesNotMatch(JSON.stringify(home), /a-long-test/);
+
+  const reply = await post("/api/session", { name: "", password: "look-around" }, { "X-Forwarded-Proto": "https" });
+  const setCookie = reply.headers.get("set-cookie")!;
+  assert.match(setCookie, /HttpOnly; SameSite=Lax; Secure$/);
+  const guest = { Cookie: setCookie.split(";")[0]! };
+  const overview = await read("/api/conversations", guest);
+  assert.deepEqual([overview.me, overview.guest, overview.total], ["Guest", true, 1]);
+  assert.equal((await read("/api/conversations/N1", guest)).id, "N1");
+  for (const action of ["take-over", "reply", "hand-back", "checked", "finish"]) {
+    assert.equal((await post(`/api/conversations/N1/${action}`, { text: "Hi", result: "none" }, guest)).status, 403, action);
+  }
+  assert.equal(desk.get("N1")!.stage, "open");
+  // A guest can't pass for someone on the desk.
+  const named = await post("/api/session", { name: "Asha", password: "look-around" });
+  assert.equal((await read("/api/session", { Cookie: named.headers.get("set-cookie")!.split(";")[0]! })).user.name, "Asha (guest)");
+  assert.match((await post("/api/session/end", {}, guest)).headers.get("set-cookie")!, /^ndr_session=; Path=\/; Max-Age=0/);
 });

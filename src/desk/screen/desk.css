@@ -23,10 +23,12 @@ button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .primary, [aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .quiet { color: var(--quiet); margin: 0; }
-header { display: flex; align-items: baseline; justify-content: space-between; padding: 12px 20px 8px; }
+header { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 20px 8px; }
 h1 { font-size: 20px; margin: 0; }
 h2 { font-size: 18px; margin: 0; }
-#me { color: var(--quiet); }
+h1 a { color: inherit; text-decoration: none; }
+#account { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 10px; }
+#me { color: var(--quiet); overflow-wrap: anywhere; }
 .notice, .error { margin: 0 20px 10px; padding: 8px 12px; border-radius: 6px; background: var(--warn-bg); color: var(--warn); }
 #tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 0 20px 12px; }
 #tiles div { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }

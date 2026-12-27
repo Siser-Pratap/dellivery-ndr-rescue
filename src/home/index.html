@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A chat agent that turns failed cash-on-delivery attempts into booked re-attempts.">
+<title>NDR rescue</title>
+<link rel="stylesheet" href="/home.css">
+<script type="module" src="/home.js"></script>
+</head>
+<body>
+<header class="hero">
+  <div class="intro">
+    <p class="brand">Dellivery NDR rescue</p>
+    <h1>Turn a failed delivery into a booked re-attempt</h1>
+    <p class="lead">Customers pick a new day, fix their address or pay online in a short chat. Your desk sees every conversation and can step in.</p>
+
+    <section class="card" aria-labelledby="card-title">
+      <h2 id="card-title">Sign in</h2>
+      <form id="sign-in">
+        <label for="name">Your name</label>
+        <input id="name" name="name" autocomplete="name" maxlength="60">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <p id="error" class="error" role="alert" hidden></p>
+        <button class="primary">Sign in</button>
+      </form>
+      <div id="guest" class="guest" hidden>
+        <p>Just looking? The guest password is <strong id="guest-password"></strong></p>
+        <button type="button" id="as-guest">Continue as guest</button>
+      </div>
+      <div id="signed-in" hidden>
+        <p id="who"></p>
+        <a class="primary" href="/desk">Open the desk</a>
+        <button type="button" id="sign-out">Sign out</button>
+      </div>
+    </section>
+  </div>
+
+  <figure>
+    <div class="phone">
+      <p class="shop">Your Plum order</p>
+      <ol>
+        <li>Hi, we tried to deliver your Plum order but couldn't reach you. Which day and time suits you?</li>
+        <li class="customer" lang="hi-Latn">kal shaam ko aa jao</li>
+        <li lang="hi-Latn">Hum Tuesday, 29 December ko shaam mein deliver karenge. Kya yeh sahi hai?</li>
+        <li class="customer" lang="hi-Latn">haan</li>
+        <li lang="hi-Latn">Ho gaya. Hum Tuesday, 29 December ko shaam mein deliver karenge.</li>
+      </ol>
+    </div>
+    <svg class="parcel" viewBox="0 0 200 180" aria-hidden="true">
+      <path fill="#0b2a68" opacity=".45" d="M8 158 100 176l96-26-60-10z"/>
+      <path fill="#e2a45c" d="M12 52 98 78v94L12 142z"/>
+      <path fill="#b97a37" d="m98 78 88-30v88l-88 36z"/>
+      <path fill="#f3c485" d="m12 52 86-30 88 26-88 30z"/>
+      <path fill="#fff" opacity=".85" d="m50 39 14-5 87 26-14 5zM137 65l14-5v28l-14 6z"/>
+      <path fill="#fff" d="m24 96 38 12v28l-38-13z"/>
+      <path fill="#1747a6" d="m29 104 27 9v4l-27-9zm0 9 18 6v4l-18-6z"/>
+    </svg>
+    <figcaption>Example chat. The booking is saved in the transport system only after the customer's yes.</figcaption>
+  </figure>
+</header>
+
+<main>
+  <h2>From missed parcel to new slot</h2>
+  <ol class="steps">
+    <li><h3>A delivery fails</h3><p>The app reads failed cash-on-delivery attempts from the transport system and makes a private chat link for each one.</p></li>
+    <li><h3>The customer replies</h3><p>The agent understands English, Hindi, Hinglish and Tamil. It asks only for what's missing and never books a Sunday.</p></li>
+    <li><h3>The desk stays in control</h3><p>Anything unclear goes to a person. They can take over, reply and hand the chat back.</p></li>
+  </ol>
+  <p class="promise">If a customer says STOP, the messages stop for good.</p>
+</main>
+</body>
+</html>

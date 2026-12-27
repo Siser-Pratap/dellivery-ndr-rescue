@@ -85,7 +85,7 @@ test("bad links and bad messages are refused", async (t) => {
   assert.equal(s.desk.get("N1")!.log.length, 1);
   // The chat page is public and a chat link gives no access to the desk.
   for (const path of ["/chat", "/chat.js", "/chat.css"]) assert.equal((await fetch(s.base + path)).status, 200, path);
-  for (const path of ["/", "/api/conversations", "/chatter", "/api/chatter"]) {
+  for (const path of ["/api/conversations", "/api/chatter"]) {
     assert.equal((await fetch(s.base + path, { headers: { Authorization: `Bearer ${token}` } })).status, 401, path);
   }
 });
@@ -214,10 +214,16 @@ test("nobody is messaged who opted out in the TMS before this server knew them",
   for (const [id, phone] of [["N1", "9000000001"], ["N2", "9000000001"], ["N3", "9000000003"], ["N4", "9000000004"]] as const) s.desk.invite(event(id, phone));
   s.tms.states.set("AWB-N1", "opted_out").set("AWB-N3", "closed");
   const open = (id: string) => s.call(s.desk.link(id)!.token, "/open", {});
+  const signedIn = await fetch(`${s.base}/api/session`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "Asha", password: "a-long-test-password" }),
+  });
+  const cookie = signedIn.headers.get("set-cookie")!.split(";")[0]!;
   const copy = (id: string) =>
     fetch(`${s.base}/api/links/${id}/copied`, {
       method: "POST",
-      headers: { Authorization: `Basic ${btoa("Asha:a-long-test-password")}`, "Content-Type": "application/json" },
+      headers: { Cookie: cookie, "Content-Type": "application/json" },
       body: "{}",
     }).then(({ status }) => status);
 

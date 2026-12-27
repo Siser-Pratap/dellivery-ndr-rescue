@@ -91,6 +91,7 @@ const password = process.env.DESK_PASSWORD || null;
 if (process.env.RENDER && !password) throw new Error("Set DESK_PASSWORD before putting the demo online");
 const handle = app(desk, {
   password,
+  guestPassword: process.env.GUEST_PASSWORD || null,
   messageCost: MESSAGE_COST_INR,
   notice: "Demo: made-up customers and a made-up message price. Nothing is sent or saved, so please don't type real details. Open a chat link from Not started to be the customer.",
 });
