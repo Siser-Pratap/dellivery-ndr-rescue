@@ -1,10 +1,11 @@
 // Opens the desk screen with made-up customers and a stand-in TMS. Run with:
 //   npm run demo
-// Nothing is saved or sent, so it is safe to click anything.
-import { createServer } from "node:http";
+// Nothing is saved or sent, so it is safe to click anything. With DESK_PASSWORD set it asks for
+// a sign-in and accepts connections from other computers. render.yaml uses that to put it online.
 import { app } from "../src/app.ts";
 import { Desk } from "../src/conversation/desk.ts";
 import { deskReply, finish, takeOver } from "../src/conversation/takeover.ts";
+import { listen } from "../src/listen.ts";
 import { StandInTms, testEvent } from "./stand-in-tms.ts";
 
 const NR = "CUSTOMER_NOT_REACHABLE";
@@ -85,12 +86,13 @@ for (const [index, story] of STORIES.entries()) {
 ago = 0;
 
 const port = Number(process.env.PORT || 3000);
+const password = process.env.DESK_PASSWORD || null;
+if (process.env.RENDER && !password) throw new Error("Set DESK_PASSWORD before putting the demo online");
 const handle = app(desk, {
-  password: null,
+  password,
   messageCost: MESSAGE_COST_INR,
-  notice: "Demo: made-up customers and a made-up message price. Nothing is sent or saved. Open a chat link from Not started to be the customer.",
+  notice: "Demo: made-up customers and a made-up message price. Nothing is sent or saved, so please don't type real details. Open a chat link from Not started to be the customer.",
 });
-// Reachable from this computer only, as there is no sign-in.
-createServer((req, res) => void handle(req, res)).listen(port, "127.0.0.1", () => {
-  console.log(`Desk demo: http://localhost:${port}`);
-});
+// Without a sign-in it is reachable from this computer only.
+listen(handle, { port, ...(password === null && { host: "127.0.0.1" }) });
+console.log(`Desk demo: http://localhost:${port}`);

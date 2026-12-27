@@ -1,0 +1,18 @@
+# Puts the demo online at Render (https://render.com). It uses made-up customers and a
+# stand-in TMS, so it needs no TMS key and holds no real customer data.
+services:
+  - type: web
+    name: ndr-desk-demo
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm ci --omit=dev
+    startCommand: npm run demo
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 24.22.0
+      # Render makes this up once. Find it under the service's Environment tab.
+      - key: DESK_PASSWORD
+        generateValue: true

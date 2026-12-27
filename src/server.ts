@@ -1,8 +1,8 @@
-import { createServer } from "node:http";
 import { setTimeout as delay } from "node:timers/promises";
 import { app } from "./app.ts";
 import { Desk } from "./conversation/desk.ts";
 import { ConversationStore } from "./conversation/store.ts";
+import { listen } from "./listen.ts";
 import { TmsClient } from "./tms/client.ts";
 import { NdrPoller } from "./tms/poller.ts";
 
@@ -30,13 +30,7 @@ const handle = app(
     : null,
 );
 
-createServer((req, res) => {
-  if (req.method === "GET" && req.url === "/health") {
-    res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ ok: true, ...status }));
-  } else {
-    void handle(req, res);
-  }
-}).listen(port, () => console.log(`Listening on port ${port}`));
+listen(handle, { port, health: () => status });
 
 if (!deskPassword) console.warn("DESK_PASSWORD is not set, so the desk screen is off");
 

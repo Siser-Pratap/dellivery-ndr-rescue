@@ -51,6 +51,23 @@ npm run demo
 
 `npm run eval` scores the agent on the 300 sample conversations. `npm test` runs the tests and `npm run typecheck` checks types. Pilot pack files go in `data/`, which git ignores.
 
+## Put the demo online
+
+[render.yaml](render.yaml) sets the demo up on [Render](https://render.com)'s free plan, with HTTPS and a sign-in.
+
+1. Sign in to Render with GitHub and give it access to this repository.
+2. Choose **New > Blueprint**, pick this repository and apply it.
+3. When it is live, open the service's **Environment** tab and copy `DESK_PASSWORD`.
+4. Open the service's address. Sign in with any name and that password.
+
+Before showing it to someone:
+
+- The free plan sleeps after 15 minutes without visitors and takes about a minute to wake, so open it shortly beforehand.
+- Sleeping and every push to `main` reset the demo. Conversations start afresh and old chat links stop working.
+- Everyone who signs in shares the same made-up customers.
+
+This is for the demo only. The real server needs a disk that keeps its database, which the free plan doesn't have.
+
 ## Customer chat
 
 Every open NDR gets a private link such as `https://your-server/chat#secret`. The desk copies it from **Not started** and sends it to the customer.
