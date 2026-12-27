@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { Desk } from "../src/conversation/desk.ts";
 import { istDate } from "../src/rules/reattempt-date.ts";
-import { StandInTms, testEvent } from "./stand-in-tms.ts";
+import { StandInTms, testEvent } from "../src/demo/stand-in-tms.ts";
 
 export const samplesFile = new URL("../data/sample_conversations.jsonl", import.meta.url);
 const HOUR = 3_600_000;

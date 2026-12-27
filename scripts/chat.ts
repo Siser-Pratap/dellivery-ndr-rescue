@@ -2,7 +2,7 @@
 //   npm run chat -- ADDRESS_ISSUE Pune
 import { createInterface } from "node:readline/promises";
 import { Desk } from "../src/conversation/desk.ts";
-import { StandInTms, testEvent } from "./stand-in-tms.ts";
+import { StandInTms, testEvent } from "../src/demo/stand-in-tms.ts";
 
 const [reason = "CUSTOMER_NOT_REACHABLE", city = "Mumbai", language = null] = process.argv.slice(2);
 const tms = new StandInTms();

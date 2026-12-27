@@ -19,23 +19,24 @@ interface Waiting {
  * The customer's chat page. The secret in the link stands in for a sign-in. It sits after
  * the "#", which browsers never send, so it can't end up in server or proxy logs.
  */
-export function chatPage(desk: Desk): Handler {
+export function chatPage(deskWithLink: (token: string) => Desk | undefined): Handler {
   const assets: Assets = {
     "/chat": asset(new URL("./page/index.html", import.meta.url), "text/html"),
     "/chat.css": asset(new URL("./page/chat.css", import.meta.url), "text/css"),
     "/chat.js": asset(new URL("./page/chat.js", import.meta.url), "text/javascript"),
   };
-  /** Messages being handled now, by conversation. */
+  /** Messages being handled now, by link. */
   const inProgress = new Map<string, Waiting[]>();
-  const show = (link: ChatLink) => view(desk, link, inProgress.get(link.id) ?? []);
 
   return safely(async (req, res) => {
     const path = new URL(req.url ?? "/", "http://chat").pathname;
     if (sendAsset(assets, req, res, path)) return;
 
     const token = /^Bearer (\S+)$/i.exec(req.headers.authorization ?? "")?.[1];
-    const link = token && desk.linkFor(token);
-    if (!link) throw new HttpError(404, "This link isn't valid.");
+    const desk = token ? deskWithLink(token) : undefined;
+    const link = token && desk?.linkFor(token);
+    if (!desk || !link) throw new HttpError(404, "This link isn't valid.");
+    const show = (link: ChatLink) => view(desk, link, inProgress.get(link.token) ?? []);
 
     if (path === "/api/chat" && req.method === "GET") return sendJson(res, show(link));
     if (req.method !== "POST") throw new HttpError(404, "Not found.");
@@ -55,7 +56,7 @@ export function chatPage(desk: Desk): Handler {
     const conversation = desk.get(link.id);
     if (!conversation || desk.hasEnded(link)) throw new HttpError(409, "This conversation isn't open.");
 
-    const waiting = inProgress.get(link.id) ?? [];
+    const waiting = inProgress.get(link.token) ?? [];
     // The page tries again after a lost connection, perhaps while the first try is still going.
     if (waiting.some(({ id }) => id === messageId)) return sendJson(res, show(link));
     const since = Date.now() - 60_000;
@@ -65,13 +66,13 @@ export function chatPage(desk: Desk): Handler {
     if (!isStop && waiting.length + recent >= MAX_MESSAGES_PER_MINUTE) {
       throw new HttpError(429, "Please wait a minute before sending more.");
     }
-    inProgress.set(link.id, [...waiting, { id: messageId, text: text.trim(), at: Date.now() }]);
+    inProgress.set(link.token, [...waiting, { id: messageId, text: text.trim(), at: Date.now() }]);
     let answered = false;
     const reply = desk.receive(link.id, text.trim(), messageId).finally(() => {
       answered = true;
-      const left = inProgress.get(link.id)!.filter(({ id }) => id !== messageId);
-      if (left.length) inProgress.set(link.id, left);
-      else inProgress.delete(link.id);
+      const left = inProgress.get(link.token)!.filter(({ id }) => id !== messageId);
+      if (left.length) inProgress.set(link.token, left);
+      else inProgress.delete(link.token);
     });
     const { promise: waited, resolve } = Promise.withResolvers<void>();
     const timer = setTimeout(resolve, REPLY_WAIT_MS);

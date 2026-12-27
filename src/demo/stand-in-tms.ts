@@ -1,5 +1,5 @@
-import type { Tms } from "../src/conversation/flow.ts";
-import type { NdrEvent } from "../src/tms/types.ts";
+import type { Tms } from "../conversation/flow.ts";
+import type { NdrEvent } from "../tms/types.ts";
 
 export interface RecordedWrite {
   action: string;

@@ -17,10 +17,9 @@ services:
       # Render makes this up once. Find it under the service's Environment tab.
       - key: DESK_PASSWORD
         generateValue: true
-      # Shown on the home page, so anyone can look around. Only while the data is made up.
+      # Add these two by hand under Environment, never here. Guests get made-up customers only.
       - key: GUEST_PASSWORD
-        value: ndr-guest
-      # Add it by hand under Environment, never here.
+        sync: false
       - key: TMS_API_KEY
         sync: false
       - key: OPS_CONTACT

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { runEval, samplesFile } from "../scripts/eval.ts";
-import { StandInTms, testEvent } from "../scripts/stand-in-tms.ts";
+import { StandInTms, testEvent } from "../src/demo/stand-in-tms.ts";
 import { Desk } from "../src/conversation/desk.ts";
 
 // 2026-12-25 is a Friday.

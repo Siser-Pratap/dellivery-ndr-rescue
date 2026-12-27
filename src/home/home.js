@@ -16,12 +16,11 @@ function showError(message) {
   $("error").textContent = message;
 }
 
-function show({ user, needsPassword, guestPassword }) {
+function show({ user, needsPassword, guests }) {
   $("sign-in").hidden = Boolean(user);
-  $("guest").hidden = Boolean(user) || !guestPassword;
+  $("guest").hidden = Boolean(user) || !guests;
   $("signed-in").hidden = !user;
   $("card-title").textContent = !user ? "Sign in" : needsPassword ? "Welcome back" : "Try the demo";
-  $("guest-password").textContent = guestPassword ?? "";
   $("who").textContent = !user ? "" : needsPassword ? `Signed in as ${user.name}` : "This demo runs on this computer only, so there is no password.";
   $("sign-out").hidden = !needsPassword;
 }
@@ -44,7 +43,6 @@ $("sign-in").onsubmit = (event) => {
   event.preventDefault();
   void signIn($("password").value);
 };
-$("as-guest").onclick = () => void signIn($("guest-password").textContent);
 $("sign-out").onclick = async () => show(await session("/end", {}));
 
 // Also when the browser's back button brings the page back.
